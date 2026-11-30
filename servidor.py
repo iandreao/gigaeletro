@@ -1777,14 +1777,73 @@ def excluir_funcionario_equipe(identificador):
     return {"id": identificador, "nome": atual["nome"]}, ""
 
 
+def horario_equipe_para_iso(horario):
+    """Converte DD/MM/AAAA[ HH:MM:SS] (America/Sao_Paulo) em ISO 8601 com offset."""
+    texto = str(horario or "").strip()
+    if not texto:
+        return ""
+    if "T" in texto:
+        return texto
+    match = re.match(
+        r"^(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?",
+        texto,
+    )
+    if not match:
+        return ""
+    dia, mes, ano = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    hora = int(match.group(4) or 0)
+    minuto = int(match.group(5) or 0)
+    segundo = int(match.group(6) or 0)
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("America/Sao_Paulo")
+    except Exception:
+        tz = timezone(timedelta(hours=-3))
+    try:
+        return datetime(ano, mes, dia, hora, minuto, segundo, tzinfo=tz).isoformat()
+    except ValueError:
+        return ""
+
+
+def normalizar_log_equipe(dados):
+    if not isinstance(dados, dict):
+        return None
+    horario = str(dados.get("horario") or "").strip()
+    iso = str(dados.get("horario_iso") or "").strip() or horario_equipe_para_iso(horario)
+    if not horario and iso:
+        try:
+            bruto = iso.replace("Z", "+00:00")
+            dt = datetime.fromisoformat(bruto)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            try:
+                from zoneinfo import ZoneInfo
+                dt = dt.astimezone(ZoneInfo("America/Sao_Paulo"))
+            except Exception:
+                dt = dt.astimezone(timezone(timedelta(hours=-3)))
+            horario = dt.strftime("%d/%m/%Y %H:%M:%S")
+        except (TypeError, ValueError):
+            pass
+    return {
+        "id": str(dados.get("id") or ""),
+        "horario": horario,
+        "horario_iso": iso,
+        "funcionario": nome_funcionario(dados.get("funcionario")),
+        "acao": str(dados.get("acao") or ""),
+        "dispositivo": dispositivo_equipe(dados.get("dispositivo")),
+    }
+
+
 def gravar_log_equipe(funcionario, acao, dispositivo="Desktop"):
     funcionario = funcionario_permitido(funcionario) or nome_funcionario(funcionario) or EQUIPE_ADMIN
     acao = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(acao or ""))).strip()[:160]
     if not acao:
         return None
+    agora = agora_painel()
     registro = {
         "id": secrets.token_hex(8),
-        "horario": agora_painel().strftime("%d/%m/%Y %H:%M:%S"),
+        "horario": agora.strftime("%d/%m/%Y %H:%M:%S"),
+        "horario_iso": agora.isoformat(),
         "funcionario": funcionario,
         "acao": acao,
         "dispositivo": dispositivo_equipe(dispositivo),
@@ -1824,13 +1883,9 @@ def listar_logs_equipe(limite=300, funcionario=""):
                 continue
             if filtro and nome_funcionario(dados.get("funcionario")).casefold() != filtro.casefold():
                 continue
-            logs.append({
-                "id": str(dados.get("id") or ""),
-                "horario": str(dados.get("horario") or ""),
-                "funcionario": nome_funcionario(dados.get("funcionario")),
-                "acao": str(dados.get("acao") or ""),
-                "dispositivo": dispositivo_equipe(dados.get("dispositivo")),
-            })
+            normalizado = normalizar_log_equipe(dados)
+            if normalizado:
+                logs.append(normalizado)
         return logs[:limite]
     if em_vercel():
         return []
@@ -1850,13 +1905,18 @@ def listar_logs_equipe(limite=300, funcionario=""):
             ).fetchall()
     finally:
         conn.close()
-    return [{
-        "id": str(l["id"]),
-        "horario": str(l["horario"] or ""),
-        "funcionario": nome_funcionario(l["funcionario"]),
-        "acao": str(l["acao"] or ""),
-        "dispositivo": dispositivo_equipe(l["dispositivo"]),
-    } for l in linhas]
+    logs = []
+    for linha in linhas:
+        normalizado = normalizar_log_equipe({
+            "id": linha["id"],
+            "horario": linha["horario"],
+            "funcionario": linha["funcionario"],
+            "acao": linha["acao"],
+            "dispositivo": linha["dispositivo"],
+        })
+        if normalizado:
+            logs.append(normalizado)
+    return logs
 
 
 def limpar_logs_equipe():
@@ -1963,26 +2023,28 @@ def resumo_equipe():
     por_nome = {}
     for log in logs:
         chave = log["funcionario"].casefold()
-        item = por_nome.setdefault(chave, {"acessos": 0, "acoes": 0, "ultimo": ""})
+        item = por_nome.setdefault(chave, {"acessos": 0, "acoes": 0, "ultimo": "", "ultimo_iso": ""})
         if log["acao"] == "Acessou a Área Restrita":
             item["acessos"] += 1
         else:
             item["acoes"] += 1
         if not item["ultimo"]:
             item["ultimo"] = log["horario"]
+            item["ultimo_iso"] = log.get("horario_iso") or ""
     resumo = []
     for item in funcionarios:
-        stats = por_nome.get(item["nome"].casefold(), {"acessos": 0, "acoes": 0, "ultimo": ""})
+        stats = por_nome.get(item["nome"].casefold(), {"acessos": 0, "acoes": 0, "ultimo": "", "ultimo_iso": ""})
         resumo.append({
             "id": item["id"],
             "nome": item["nome"],
             "ativo": bool(item["ativo"]),
             "status": "Ativo" if item["ativo"] else "Inativo",
             "ultimo_acesso": stats["ultimo"] or "Nunca acessou",
+            "ultimo_acesso_iso": stats["ultimo_iso"] or "",
             "total_acessos": stats["acessos"],
             "acoes_executadas": stats["acoes"],
         })
-    # Devolve logs suficientes para o detalhamento de "Ações Executadas" no painel.
+    # Devolve logs com horario + horario_iso para filtros de período no painel.
     return {"funcionarios": funcionarios, "resumo": resumo, "logs": logs[:EQUIPE_LOGS_LIMITE]}
 
 

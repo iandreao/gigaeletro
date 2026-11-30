@@ -1851,6 +1851,7 @@
   var equipeModalNome = "";
   var equipeModalInicio = "";
   var equipeModalFim = "";
+  var equipePeriodo = "todos";
   var formEquipe = document.querySelector("[data-equipe-cadastro]");
   var campoEquipeNome = document.querySelector("[data-equipe-nome]");
   var botaoEquipeNovo = document.querySelector("[data-equipe-novo]");
@@ -1861,6 +1862,7 @@
   var botaoEquipeAcoesFiltrar = document.querySelector("[data-equipe-acoes-filtrar]");
   var botaoEquipeAcoesLimparFiltro = document.querySelector("[data-equipe-acoes-limpar-filtro]");
   var botaoEquipeAcoesExcluir = document.querySelector("[data-equipe-acoes-excluir-registros]");
+  var barraEquipePeriodo = document.querySelector("[data-equipe-periodo]");
 
   function avisoEquipeCadastro(texto) {
     var aviso = document.querySelector("[data-equipe-cadastro-aviso]");
@@ -1946,12 +1948,125 @@
     return match[3] + "-" + match[2] + "-" + match[1];
   }
 
+  function diaDeHorarioIsoEquipe(iso) {
+    var bruto = String(iso || "").trim();
+    if (!bruto) return "";
+    var data = new Date(bruto);
+    if (isNaN(data.getTime())) {
+      var soData = bruto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return soData ? soData[0] : "";
+    }
+    try {
+      var partes = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(data);
+      var mapa = {};
+      partes.forEach(function (parte) { mapa[parte.type] = parte.value; });
+      return (mapa.year || "") + "-" + (mapa.month || "") + "-" + (mapa.day || "");
+    } catch (erroDia) {
+      return bruto.slice(0, 10);
+    }
+  }
+
+  function diaLogEquipe(item) {
+    return diaDoHorarioEquipe(item && item.horario) || diaDeHorarioIsoEquipe(item && item.horario_iso);
+  }
+
+  function hojeSpIsoEquipe() {
+    try {
+      var partes = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date());
+      var mapa = {};
+      partes.forEach(function (parte) { mapa[parte.type] = parte.value; });
+      return (mapa.year || "") + "-" + (mapa.month || "") + "-" + (mapa.day || "");
+    } catch (erroHoje) {
+      var agora = new Date();
+      return agora.getFullYear() + "-" +
+        String(agora.getMonth() + 1).padStart(2, "0") + "-" +
+        String(agora.getDate()).padStart(2, "0");
+    }
+  }
+
+  function somarDiasIsoEquipe(isoDia, dias) {
+    var partes = String(isoDia || "").split("-");
+    if (partes.length !== 3) return "";
+    var data = new Date(Date.UTC(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2])));
+    data.setUTCDate(data.getUTCDate() + Number(dias || 0));
+    return data.getUTCFullYear() + "-" +
+      String(data.getUTCMonth() + 1).padStart(2, "0") + "-" +
+      String(data.getUTCDate()).padStart(2, "0");
+  }
+
+  function intervaloPeriodoEquipe(periodo) {
+    var hoje = hojeSpIsoEquipe();
+    if (!periodo || periodo === "todos") return { inicio: "", fim: "" };
+    if (periodo === "hoje") return { inicio: hoje, fim: hoje };
+    var n = Number(periodo);
+    if (!isFinite(n) || n < 1) return { inicio: "", fim: "" };
+    return { inicio: somarDiasIsoEquipe(hoje, -(n - 1)), fim: hoje };
+  }
+
+  function logNoPeriodoEquipe(item, periodo) {
+    var faixa = intervaloPeriodoEquipe(periodo);
+    if (!faixa.inicio && !faixa.fim) return true;
+    var dia = diaLogEquipe(item);
+    if (!dia) return false;
+    if (faixa.inicio && dia < faixa.inicio) return false;
+    if (faixa.fim && dia > faixa.fim) return false;
+    return true;
+  }
+
   function logsAcoesFiltrados(nome, inicio, fim) {
     return logsAcoesFuncionario(nome).filter(function (item) {
-      var dia = diaDoHorarioEquipe(item.horario);
+      var dia = diaLogEquipe(item);
       if (inicio && (!dia || dia < inicio)) return false;
       if (fim && (!dia || dia > fim)) return false;
       return true;
+    });
+  }
+
+  function resumoEquipeFiltrado(periodo) {
+    var base = equipeDados.resumo || [];
+    var logs = equipeDados.logs || [];
+    return base.map(function (item) {
+      var nome = String(item.nome || "");
+      var acessos = 0;
+      var acoes = 0;
+      logs.forEach(function (log) {
+        if (String(log.funcionario || "").normalize("NFC") !== nome.normalize("NFC")) return;
+        if (!logNoPeriodoEquipe(log, periodo)) return;
+        if (String(log.acao || "") === "Acessou a Área Restrita") acessos += 1;
+        else acoes += 1;
+      });
+      var ultimo = item.ultimo_acesso || "Nunca acessou";
+      if (periodo !== "todos" && acessos === 0) {
+        ultimo = "Sem acesso no período";
+      }
+      return {
+        id: item.id,
+        nome: nome,
+        status: item.status,
+        ativo: item.ativo,
+        ultimo_acesso: ultimo,
+        total_acessos: acessos,
+        acoes_executadas: acoes
+      };
+    });
+  }
+
+  function atualizarBotoesPeriodoEquipe() {
+    if (!barraEquipePeriodo) return;
+    barraEquipePeriodo.querySelectorAll("[data-equipe-periodo-valor]").forEach(function (botao) {
+      var ativo = botao.getAttribute("data-equipe-periodo-valor") === equipePeriodo;
+      botao.classList.toggle("is-ativo", ativo);
+      botao.setAttribute("aria-pressed", ativo ? "true" : "false");
     });
   }
 
@@ -1983,7 +2098,9 @@
 
   function mostrarTooltipEquipe(ancora, nome) {
     if (!tooltipEquipe || !ancora) return;
-    var logs = logsAcoesFuncionario(nome).slice(0, 5);
+    var logs = logsAcoesFuncionario(nome).filter(function (item) {
+      return logNoPeriodoEquipe(item, equipePeriodo);
+    }).slice(0, 5);
     if (!logs.length) {
       esconderTooltipEquipe();
       return;
@@ -2044,10 +2161,11 @@
     if (!modalEquipeAcoes || !modalEquipeCorpo) return;
     esconderTooltipEquipe();
     equipeModalNome = String(nome || "");
-    equipeModalInicio = "";
-    equipeModalFim = "";
-    if (campoEquipeAcoesInicio) campoEquipeAcoesInicio.value = "";
-    if (campoEquipeAcoesFim) campoEquipeAcoesFim.value = "";
+    var faixa = intervaloPeriodoEquipe(equipePeriodo);
+    equipeModalInicio = faixa.inicio || "";
+    equipeModalFim = faixa.fim || "";
+    if (campoEquipeAcoesInicio) campoEquipeAcoesInicio.value = equipeModalInicio;
+    if (campoEquipeAcoesFim) campoEquipeAcoesFim.value = equipeModalFim;
     if (modalEquipeTitulo) modalEquipeTitulo.textContent = "Ações Executadas — " + equipeModalNome;
     renderModalEquipeAcoes();
     document.querySelectorAll(".equipe-acoes-overlay").forEach(function (el) {
@@ -2088,8 +2206,9 @@
   function renderEquipeResumo(resumo) {
     var lista = document.querySelector("[data-equipe-resumo]");
     if (!lista) return;
-    lista.innerHTML = (resumo || []).map(function (item) {
-      var nunca = item.ultimo_acesso === "Nunca acessou";
+    var itens = resumo || resumoEquipeFiltrado(equipePeriodo);
+    lista.innerHTML = itens.map(function (item) {
+      var nunca = item.ultimo_acesso === "Nunca acessou" || item.ultimo_acesso === "Sem acesso no período";
       var acoes = Number(item.acoes_executadas || 0);
       var celAcoes = acoes > 0
         ? '<td class="equipe-acoes-cel">' +
@@ -2106,6 +2225,12 @@
     }).join("") || '<tr><td colspan="5">Sem dados de engajamento.</td></tr>';
   }
 
+  function aplicarPeriodoEquipe(periodo) {
+    equipePeriodo = periodo || "todos";
+    atualizarBotoesPeriodoEquipe();
+    renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
+  }
+
   function carregarAcessosEquipe() {
     var pedido = ++equipePedido;
     fetch("/api/equipe/resumo", { cache: "no-store", credentials: "same-origin" }).then(function (resposta) {
@@ -2118,8 +2243,17 @@
       if (pedido !== equipePedido || !corpo || !corpo.ok) return;
       equipeDados = corpo;
       renderEquipeCadastro(corpo.funcionarios || []);
-      renderEquipeResumo(corpo.resumo || []);
+      atualizarBotoesPeriodoEquipe();
+      renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
     }).catch(function () {});
+  }
+
+  if (barraEquipePeriodo) {
+    barraEquipePeriodo.addEventListener("click", function (evento) {
+      var botao = evento.target.closest("[data-equipe-periodo-valor]");
+      if (!botao || !barraEquipePeriodo.contains(botao)) return;
+      aplicarPeriodoEquipe(botao.getAttribute("data-equipe-periodo-valor") || "todos");
+    });
   }
 
   if (formEquipe) {
@@ -2223,7 +2357,7 @@
       }).then(function (corpo) {
         equipeDados = corpo;
         renderEquipeCadastro(corpo.funcionarios || []);
-        renderEquipeResumo(corpo.resumo || []);
+        renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
         renderModalEquipeAcoes();
       }).catch(function (falha) {
         window.alert(falha && falha.message ? falha.message : "Não foi possível excluir os registros.");

@@ -581,7 +581,8 @@
   renderCatalogo();
   renderResumo();
   renderRecentes();
-  carregarPublicado();
+  /* Não bloqueia a 1ª pintura (escolha Tradicional / Comando de Voz): carrega o catálogo ocioso. */
+  agendarCarregarPublicado();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", restaurarRascunho);
   } else {
@@ -683,6 +684,7 @@
       return;
     }
     if (aberto) {
+      carregarPublicado();
       setHistorico(false);
       setRestrita(false);
     }
@@ -2265,8 +2267,11 @@
     }
   }
 
+  var catalogoCarregando = null;
+
   function carregarPublicado() {
-    fetch("/api/catalogo", { cache: "no-store" }).then(function (resposta) {
+    if (catalogoCarregando) return catalogoCarregando;
+    catalogoCarregando = fetch("/api/catalogo", { cache: "no-store" }).then(function (resposta) {
       if (!resposta.ok) return fetch("data/catalogo.json", { cache: "no-store" });
       return resposta;
     }).catch(function () {
@@ -2280,11 +2285,23 @@
       }) : [];
       indexarCatalogo();
       renderCatalogo();
+      return catalogo;
     }).catch(function () {
       catalogo = [];
       indexarCatalogo();
       renderCatalogo();
+      return catalogo;
     });
+    return catalogoCarregando;
+  }
+
+  function agendarCarregarPublicado() {
+    var iniciar = function () { carregarPublicado(); };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(iniciar, { timeout: 2200 });
+    } else {
+      window.setTimeout(iniciar, 60);
+    }
   }
 
   function linkPdf(publicado) {
