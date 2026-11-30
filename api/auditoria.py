@@ -18,7 +18,7 @@ class handler(BaseHTTPRequestHandler):
         servidor.responder_auditoria(self)
 
     def do_POST(self):
-        # Inclui /api/equipe/resumo com acao=excluir_logs (funcionario + datas opcionais).
+        # Inclui /api/equipe/resumo com acao=excluir_logs | limpar_periodo.
         servidor.responder_equipe_post(self)
 
     def do_PUT(self):

@@ -1940,6 +1940,54 @@ def dia_horario_equipe(horario):
     return "%s-%s-%s" % (match.group(3), match.group(2), match.group(1))
 
 
+def dia_log_equipe(dados):
+    """YYYY-MM-DD em America/Sao_Paulo a partir de horario ou horario_iso."""
+    if not isinstance(dados, dict):
+        return ""
+    dia = dia_horario_equipe(dados.get("horario"))
+    if dia:
+        return dia
+    iso = str(dados.get("horario_iso") or "").strip()
+    if not iso:
+        return ""
+    try:
+        bruto = iso.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(bruto)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        try:
+            from zoneinfo import ZoneInfo
+            dt = dt.astimezone(ZoneInfo("America/Sao_Paulo"))
+        except Exception:
+            dt = dt.astimezone(timezone(timedelta(hours=-3)))
+        return dt.strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        match = re.match(r"^(\d{4}-\d{2}-\d{2})", iso)
+        return match.group(1) if match else ""
+
+
+def intervalo_periodo_equipe(periodo):
+    """Retorna (inicio, fim) YYYY-MM-DD em SP; ('','') = todos; (None, None) = inválido."""
+    bruto = str(periodo or "").strip().lower().replace(" ", "")
+    bruto = bruto.replace("dias", "").replace("dia", "")
+    if bruto.endswith("d") and bruto[:-1].isdigit():
+        bruto = bruto[:-1]
+    hoje = agora_painel().date()
+    if bruto in ("", "todos", "all", "*"):
+        return "", ""
+    if bruto in ("hoje", "today", "1"):
+        iso = hoje.strftime("%Y-%m-%d")
+        return iso, iso
+    try:
+        dias = int(bruto)
+    except ValueError:
+        return None, None
+    if dias < 1 or dias > 3660:
+        return None, None
+    inicio = hoje - timedelta(days=dias - 1)
+    return inicio.strftime("%Y-%m-%d"), hoje.strftime("%Y-%m-%d")
+
+
 def log_bate_exclusao_equipe(dados, funcionario, inicio="", fim=""):
     if not isinstance(dados, dict):
         return False
@@ -1948,12 +1996,83 @@ def log_bate_exclusao_equipe(dados, funcionario, inicio="", fim=""):
     # Modal lista apenas ações; exclusão segue o mesmo critério.
     if str(dados.get("acao") or "") == "Acessou a Área Restrita":
         return False
-    dia = dia_horario_equipe(dados.get("horario"))
+    dia = dia_log_equipe(dados)
     if inicio and (not dia or dia < inicio):
         return False
     if fim and (not dia or dia > fim):
         return False
     return True
+
+
+def log_bate_periodo_equipe(dados, inicio="", fim=""):
+    """True se o registro (acesso ou ação) está dentro do período a limpar."""
+    if not isinstance(dados, dict):
+        return False
+    if not inicio and not fim:
+        return True
+    dia = dia_log_equipe(dados)
+    if not dia:
+        return False
+    if inicio and dia < inicio:
+        return False
+    if fim and dia > fim:
+        return False
+    return True
+
+
+def limpar_periodo_equipe(periodo):
+    """Remove acessos e ações do período (SP). periodo: hoje|5|15|30|todos."""
+    inicio, fim = intervalo_periodo_equipe(periodo)
+    if inicio is None:
+        return 0, "Período inválido."
+    if not inicio and not fim:
+        atual = listar_logs_equipe(EQUIPE_LOGS_LIMITE)
+        total = len(atual)
+        limpar_logs_equipe()
+        return total, ""
+    if endereco_redis():
+        bruto = redis_pipeline([["LRANGE", EQUIPE_LOGS, 0, EQUIPE_LOGS_LIMITE - 1]])[0] or []
+        mantidos = []
+        excluidos = 0
+        for item in bruto if isinstance(bruto, list) else []:
+            try:
+                dados = json.loads(item) if isinstance(item, str) else item
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if log_bate_periodo_equipe(dados if isinstance(dados, dict) else {}, inicio, fim):
+                excluidos += 1
+                continue
+            if isinstance(dados, dict):
+                mantidos.append(json.dumps(dados, ensure_ascii=False))
+        if excluidos:
+            comandos = [["DEL", EQUIPE_LOGS]]
+            if mantidos:
+                comandos.append(["LPUSH", EQUIPE_LOGS] + list(reversed(mantidos)))
+                comandos.append(["LTRIM", EQUIPE_LOGS, 0, EQUIPE_LOGS_LIMITE - 1])
+            redis_pipeline(comandos)
+        return excluidos, ""
+    if em_vercel():
+        return 0, "Limpeza indisponível: falta REDIS_URL."
+    conn = conectar_equipe()
+    try:
+        linhas = conn.execute(
+            "SELECT id, horario, funcionario, acao, dispositivo FROM equipe_logs"
+        ).fetchall()
+        ids = []
+        for linha in linhas:
+            dados = {
+                "horario": linha["horario"],
+                "funcionario": linha["funcionario"],
+                "acao": linha["acao"],
+            }
+            if log_bate_periodo_equipe(dados, inicio, fim):
+                ids.append(str(linha["id"]))
+        for identificador in ids:
+            conn.execute("DELETE FROM equipe_logs WHERE id = ?", (identificador,))
+        conn.commit()
+        return len(ids), ""
+    finally:
+        conn.close()
 
 
 def excluir_logs_equipe(funcionario, data_inicio="", data_fim=""):
@@ -2115,7 +2234,7 @@ def responder_equipe_post(saida):
     eh_resumo = (
         caminho.endswith("/resumo")
         or recurso == "resumo"
-        or acao in ("limpar_logs", "excluir_logs", "excluir_registros")
+        or acao in ("limpar_logs", "excluir_logs", "excluir_registros", "limpar_periodo")
     )
     if eh_log:
         if not token_valido(cookie_de(saida.headers.get("Cookie"))):
@@ -2180,6 +2299,19 @@ def responder_equipe_post(saida):
             dados_resumo = resumo_equipe()
             dados_resumo["ok"] = True
             dados_resumo["excluidos"] = excluidos
+            escrever_json(saida, dados_resumo)
+            return
+        if acao == "limpar_periodo" or dados.get("limpar_periodo"):
+            excluidos, erro = limpar_periodo_equipe(
+                dados.get("periodo") or dados.get("filtro") or "todos"
+            )
+            if erro:
+                escrever_json(saida, {"ok": False, "erro": erro}, 400)
+                return
+            dados_resumo = resumo_equipe()
+            dados_resumo["ok"] = True
+            dados_resumo["excluidos"] = excluidos
+            dados_resumo["periodo"] = str(dados.get("periodo") or "todos")
             escrever_json(saida, dados_resumo)
             return
         if acao == "limpar_logs" or dados.get("limpar"):

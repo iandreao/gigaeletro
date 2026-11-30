@@ -67,16 +67,31 @@
     } catch (erro) {}
   }
 
+  function ehAdministradorOperador() {
+    return lerOperador().normalize("NFC").toLowerCase() === "administrador";
+  }
+
+  function atualizarBotaoLimparPeriodoEquipe() {
+    var botao = document.querySelector("[data-equipe-limpar-periodo]");
+    if (!botao) return;
+    var admin = ehAdministradorOperador();
+    botao.hidden = !admin;
+    if (!admin) botao.disabled = true;
+    else if (botao.dataset.busy !== "1") botao.disabled = false;
+  }
+
   function exibirOperador() {
     var nome = lerOperador();
     if (!operadorEl) return;
     if (!nome) {
       operadorEl.hidden = true;
       operadorEl.textContent = "";
+      atualizarBotaoLimparPeriodoEquipe();
       return;
     }
     operadorEl.hidden = false;
     operadorEl.innerHTML = "Operador: <strong>" + escapar(nome) + '</strong> | <button type="button" data-trocar-operador>Trocar</button>';
+    atualizarBotaoLimparPeriodoEquipe();
   }
 
   function registrarAcaoEquipe(acao) {
@@ -1863,6 +1878,9 @@
   var botaoEquipeAcoesLimparFiltro = document.querySelector("[data-equipe-acoes-limpar-filtro]");
   var botaoEquipeAcoesExcluir = document.querySelector("[data-equipe-acoes-excluir-registros]");
   var barraEquipePeriodo = document.querySelector("[data-equipe-periodo]");
+  var botaoEquipeLimparPeriodo = document.querySelector("[data-equipe-limpar-periodo]");
+  var feedbackEquipePeriodo = document.querySelector("[data-equipe-periodo-feedback]");
+  var feedbackEquipePeriodoTimer = 0;
 
   function avisoEquipeCadastro(texto) {
     var aviso = document.querySelector("[data-equipe-cadastro-aviso]");
@@ -2068,6 +2086,35 @@
       botao.classList.toggle("is-ativo", ativo);
       botao.setAttribute("aria-pressed", ativo ? "true" : "false");
     });
+    atualizarBotaoLimparPeriodoEquipe();
+  }
+
+  function rotuloPeriodoEquipe(periodo) {
+    if (periodo === "hoje") return "Hoje";
+    if (periodo === "5") return "Últimos 5 dias";
+    if (periodo === "15") return "Últimos 15 dias";
+    if (periodo === "30") return "Últimos 30 dias";
+    return "TODO o histórico";
+  }
+
+  function periodoApiEquipe(periodo) {
+    if (periodo === "hoje") return "hoje";
+    if (periodo === "5" || periodo === "15" || periodo === "30") return periodo + "d";
+    return "todos";
+  }
+
+  function feedbackLimparPeriodoEquipe(texto, ok) {
+    if (!feedbackEquipePeriodo) return;
+    window.clearTimeout(feedbackEquipePeriodoTimer);
+    feedbackEquipePeriodo.hidden = !texto;
+    feedbackEquipePeriodo.textContent = texto || "";
+    feedbackEquipePeriodo.style.color = ok ? "#15803d" : "#b91c1c";
+    if (texto) {
+      feedbackEquipePeriodoTimer = window.setTimeout(function () {
+        feedbackEquipePeriodo.hidden = true;
+        feedbackEquipePeriodo.textContent = "";
+      }, 4000);
+    }
   }
 
   function textoPeriodoEquipe(inicio, fim) {
@@ -2253,6 +2300,61 @@
       var botao = evento.target.closest("[data-equipe-periodo-valor]");
       if (!botao || !barraEquipePeriodo.contains(botao)) return;
       aplicarPeriodoEquipe(botao.getAttribute("data-equipe-periodo-valor") || "todos");
+    });
+  }
+
+  if (botaoEquipeLimparPeriodo) {
+    botaoEquipeLimparPeriodo.addEventListener("click", function () {
+      if (!ehAdministradorOperador()) {
+        atualizarBotaoLimparPeriodoEquipe();
+        return;
+      }
+      if (botaoEquipeLimparPeriodo.disabled) return;
+      var rotulo = rotuloPeriodoEquipe(equipePeriodo);
+      var mensagem = "Tem certeza que deseja excluir permanentemente os acessos e ações do período selecionado (" +
+        rotulo + ")? Esta ação não pode ser desfeita.";
+      if (!window.confirm(mensagem)) return;
+      botaoEquipeLimparPeriodo.dataset.busy = "1";
+      botaoEquipeLimparPeriodo.disabled = true;
+      feedbackLimparPeriodoEquipe("Limpando período…", true);
+      fetch("/api/equipe/resumo", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          acao: "limpar_periodo",
+          periodo: periodoApiEquipe(equipePeriodo),
+          operador: lerOperador()
+        })
+      }).then(function (resposta) {
+        return resposta.json().catch(function () { return null; }).then(function (corpo) {
+          if (resposta.status === 401) {
+            window.location.replace("/");
+            throw new Error("Sessão expirada.");
+          }
+          if (!resposta.ok || !corpo || !corpo.ok) {
+            throw new Error((corpo && corpo.erro) || "Não foi possível limpar o período.");
+          }
+          return corpo;
+        });
+      }).then(function (corpo) {
+        equipeDados = corpo;
+        renderEquipeCadastro(corpo.funcionarios || []);
+        renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
+        var n = Number(corpo.excluidos || 0);
+        feedbackLimparPeriodoEquipe(
+          n === 1 ? "1 registro excluído do período." : (n + " registros excluídos do período."),
+          true
+        );
+      }).catch(function (falha) {
+        feedbackLimparPeriodoEquipe(
+          falha && falha.message ? falha.message : "Falha ao limpar o período.",
+          false
+        );
+      }).then(function () {
+        botaoEquipeLimparPeriodo.dataset.busy = "0";
+        atualizarBotaoLimparPeriodoEquipe();
+      });
     });
   }
 

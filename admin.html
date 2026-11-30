@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css?v=120">
-  <link rel="stylesheet" href="css/admin.css?v=69">
+  <link rel="stylesheet" href="css/admin.css?v=70">
 </head>
 <body class="gestor">
   <div class="gestor-topo">
@@ -317,7 +317,9 @@
           <button type="button" class="equipe-periodo-btn" data-equipe-periodo-valor="15">15 dias</button>
           <button type="button" class="equipe-periodo-btn" data-equipe-periodo-valor="30">30 dias</button>
           <button type="button" class="equipe-periodo-btn is-ativo" data-equipe-periodo-valor="todos" aria-pressed="true">Todos</button>
+          <button type="button" class="equipe-periodo-limpar" data-equipe-limpar-periodo hidden>Limpar Período</button>
         </div>
+        <p class="equipe-periodo-feedback" data-equipe-periodo-feedback hidden aria-live="polite"></p>
         <div class="gestor-tabela-box equipe-resumo-box">
           <table class="gestor-tabela equipe-tabela equipe-resumo-tabela">
             <thead>
@@ -367,6 +369,6 @@
   <div class="equipe-acoes-tooltip" data-equipe-acoes-tooltip hidden></div>
   <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="js/pedido-pdf.js?v=15"></script>
-  <script src="js/admin.js?v=92"></script>
+  <script src="js/admin.js?v=93"></script>
 </body>
 </html>
