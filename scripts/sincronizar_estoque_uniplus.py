@@ -454,34 +454,9 @@ def processar_linhas(linhas, nome_arquivo: str):
     }
 
 
-def url_alerta(api_sync: str) -> str:
-    env = (os.environ.get("CATALOGO_ALERTA_URL") or "").strip()
-    if env:
-        return env
-    base = api_sync
-    if "/api/" in base:
-        base = base.split("/api/", 1)[0]
-    return base.rstrip("/") + "/api/catalogo/alerta-sync"
-
-
 def enviar_alerta(api_sync: str, token: str, tipo: str, detalhe: str) -> None:
-    destino = url_alerta(api_sync)
-    carimbo = detalhe if tipo == "data_invalida" else ""
-    log("ALERTA %s → %s (detalhe=%s)" % (tipo, destino, detalhe))
-    try:
-        resp = requests.post(
-            destino,
-            json={"tipo": tipo, "carimbo": carimbo, "detalhe": detalhe},
-            headers={
-                "Authorization": "Bearer " + token,
-                "Content-Type": "application/json",
-                "User-Agent": "GigaEletroSyncBot/1.0",
-            },
-            timeout=60,
-        )
-        log("Resposta alerta HTTP %s: %s" % (resp.status_code, resp.text[:500]))
-    except requests.RequestException as erro:
-        log("ERRO ao enviar alerta: %s" % erro)
+    """Registra validação localmente (endpoint alerta-sync removido)."""
+    log("ALERTA %s (detalhe=%s) — e-mail de alerta desativado; apenas log." % (tipo, detalhe))
 
 
 def ler_origem(caminho: Path):

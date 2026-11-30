@@ -45,14 +45,11 @@ FONTE_CATALOGO = ROOT / "data" / "catalogo.json"
 FONTE_ULTIMA_SYNC = ROOT / "data" / "ultima_sync.json"
 CENTAVO = Decimal("0.01")
 CATALOGO_ULTIMA_SYNC_BLOB = "catalogo/ultima_sync.json"
-CATALOGO_ALERTA_DIARIO_BLOB = "catalogo/alerta_nao_atualizado.json"
-ALERTA_DIARIO_REDIS = "alerta:{giga}:nao_atualizado:"
 TIPO_REVEND_CATALOGO = re.compile(r"^00(\s*-|\b)", re.I)
 RE_GERADO_UNIPLUS = re.compile(
     r"Gerado\s+em\s+(\d{2}/\d{2}/(?:\d{2}|\d{4}))(?:\s+(\d{2}:\d{2}:\d{2}))?",
     re.I,
 )
-ALERTA_SYNC_DESTINO = "iandreao1308@gmail.com"
 TITULOS_UNIPLUS_ESPERADOS = {
     0: ("Código", ("codigo",)),
     1: ("Nome", ("nome",)),
@@ -770,387 +767,6 @@ def ler_ultima_sync():
     return normalizar_status_sync_lido(dados)
 
 
-def data_ultima_sync_sp(status):
-    """Converte ultima_sync para date em America/Sao_Paulo."""
-    if not isinstance(status, dict):
-        return None
-    iso = str(status.get("dataHoraIso") or "").strip()
-    if iso:
-        try:
-            bruto = iso.replace("Z", "+00:00")
-            dt = datetime.fromisoformat(bruto)
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            try:
-                from zoneinfo import ZoneInfo
-                return dt.astimezone(ZoneInfo("America/Sao_Paulo")).date()
-            except Exception:
-                return dt.astimezone(timezone(timedelta(hours=-3))).date()
-        except (TypeError, ValueError):
-            pass
-    dh = str(status.get("dataHora") or "").strip()
-    match = re.match(r"^(\d{2})/(\d{2})/(\d{4})", dh)
-    if match:
-        try:
-            return date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
-        except ValueError:
-            return None
-    return None
-
-
-def _ler_trava_alerta_diario_blob():
-    bruto = None
-    if token_blob():
-        bruto = baixar_blob(CATALOGO_ALERTA_DIARIO_BLOB, consistente=True)
-    local = ROOT / "data" / "alerta_nao_atualizado.json"
-    if bruto is None and local.is_file():
-        try:
-            bruto = local.read_bytes()
-        except OSError:
-            bruto = None
-    if not bruto:
-        return {}
-    try:
-        dados = json.loads(bruto.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-        return {}
-    return dados if isinstance(dados, dict) else {}
-
-
-def _gravar_trava_alerta_diario_blob(dia_iso):
-    payload = {
-        "ultimaDataAlerta": dia_iso,
-        "atualizadoEm": agora_painel().isoformat(),
-    }
-    corpo = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    if token_blob():
-        try:
-            enviar_json_blob(CATALOGO_ALERTA_DIARIO_BLOB, corpo)
-        except Exception:
-            pass
-    if not em_vercel():
-        try:
-            destino = ROOT / "data" / "alerta_nao_atualizado.json"
-            destino.parent.mkdir(parents=True, exist_ok=True)
-            destino.write_bytes(corpo)
-        except OSError:
-            pass
-
-
-def alerta_diario_ja_enviado(dia_iso):
-    chave = ALERTA_DIARIO_REDIS + str(dia_iso)
-    if endereco_redis():
-        try:
-            valor = redis_pipeline([["GET", chave]])[0]
-            if valor:
-                return True
-        except Exception:
-            pass
-    dados = _ler_trava_alerta_diario_blob()
-    return str(dados.get("ultimaDataAlerta") or "") == str(dia_iso)
-
-
-def marcar_alerta_diario_enviado(dia_iso):
-    chave = ALERTA_DIARIO_REDIS + str(dia_iso)
-    if endereco_redis():
-        try:
-            redis_pipeline([["SET", chave, "1", "EX", str(4 * 24 * 3600)]])
-        except Exception:
-            pass
-    _gravar_trava_alerta_diario_blob(dia_iso)
-
-
-def enviar_resend_alerta(assunto, texto, corpo_html=None):
-    """Mesmo pipeline Resend do alerta-sync: RESEND_API_KEY + remetente_email() + disparar_resend."""
-    chave = variavel_sem_aspas("RESEND_API_KEY")
-    if not chave:
-        return False, "RESEND_API_KEY ausente", None
-    if not corpo_html:
-        corpo_html = "<p>" + html.escape(texto) + "</p>"
-    payload = {
-        "from": remetente_email(),
-        "to": [ALERTA_SYNC_DESTINO],
-        "subject": assunto,
-        "html": corpo_html,
-        "text": texto,
-    }
-    try:
-        retorno = disparar_resend(chave, payload)
-        resend_id = None
-        if isinstance(retorno, dict):
-            resend_id = retorno.get("id") or None
-        return True, "", resend_id
-    except Exception as erro:
-        print("alerta-resend: falha Resend (%s)" % erro, file=sys.stderr, flush=True)
-        return False, str(erro), None
-
-
-def enviar_email_alerta_nao_atualizado(hoje_txt, status, simulado=False):
-    ultima = "—"
-    operador = "—"
-    origem = "—"
-    if isinstance(status, dict):
-        ultima = str(status.get("dataHora") or status.get("dataHoraIso") or "—")
-        operador = str(status.get("usuario") or "—")
-        origem = str(status.get("origem") or "—")
-    if simulado:
-        intro_txt = (
-            "Este é um teste simulado (simularAtraso=1). "
-            "O sistema verificou a atualização da tabela como se ela ainda não tivesse ocorrido hoje."
-        )
-    else:
-        intro_txt = (
-            "Até o momento, a tabela de preços/estoque do site não foi atualizada hoje (%s)."
-            % hoje_txt
-        )
-    link = "https://www.gigaeletro.com.br/admin.html"
-    assunto = "Alerta GigaEletro: Tabela de Preços NÃO atualizada hoje (%s)" % hoje_txt
-    texto = (
-        "%s\n\n"
-        "Última atualização registrada: %s\n"
-        "Operador/origem: %s (%s)\n\n"
-        "Acesse a Área Restrita para atualizar: %s\n"
-        % (intro_txt, ultima, operador, origem, link)
-    )
-    # Mesmo estilo do alerta-sync (texto escapado em <p>), mais detalhes úteis.
-    corpo_html = (
-        "<p>" + html.escape(intro_txt) + "</p>"
-        "<p><strong>Última atualização registrada:</strong> " + html.escape(ultima) + "<br>"
-        "<strong>Operador:</strong> " + html.escape(operador) + "<br>"
-        "<strong>Origem:</strong> " + html.escape(origem) + "</p>"
-        '<p><a href="' + link + '">Abrir Área Restrita (admin.html)</a></p>'
-    )
-    return enviar_resend_alerta(assunto, texto, corpo_html=corpo_html)
-
-
-def limpar_trava_alerta_diario(dia_iso=None):
-    """Remove a trava diária no Redis e no Blob (homologação / limpar-tabela)."""
-    if not dia_iso:
-        dia_iso = agora_painel().strftime("%Y-%m-%d")
-    chave = ALERTA_DIARIO_REDIS + str(dia_iso)
-    if endereco_redis():
-        try:
-            redis_pipeline([["DEL", chave]])
-        except Exception:
-            pass
-    payload = {
-        "ultimaDataAlerta": None,
-        "atualizadoEm": agora_painel().isoformat(),
-    }
-    corpo = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    if token_blob():
-        try:
-            enviar_json_blob(CATALOGO_ALERTA_DIARIO_BLOB, corpo)
-        except Exception:
-            pass
-    if not em_vercel():
-        try:
-            destino = ROOT / "data" / "alerta_nao_atualizado.json"
-            if destino.is_file():
-                destino.unlink()
-        except OSError:
-            pass
-
-
-def requisicao_vercel_cron(saida):
-    """True quando a chamada veio do Vercel Cron (GET automático)."""
-    try:
-        headers = saida.headers
-    except Exception:
-        return False
-    if str(headers.get("x-vercel-cron") or "").strip() == "1":
-        return True
-    agente = str(headers.get("User-Agent") or headers.get("user-agent") or "").lower()
-    return "vercel-cron" in agente
-
-
-def responder_verificar_atualizacao_diaria(saida, forcar=None, simular=None):
-    """Cron / teste: alerta se a tabela não foi atualizada hoje. Sem auth de sessão."""
-    agora = agora_painel()
-    hoje = agora.date()
-    hoje_txt = hoje.strftime("%d/%m/%Y")
-    dia_iso = hoje.strftime("%Y-%m-%d")
-    eh_cron = requisicao_vercel_cron(saida)
-    if simular is None:
-        simular = parametro_consulta(saida.path, "simularAtraso") == "1"
-    else:
-        simular = bool(simular)
-    if forcar is None:
-        forcar = parametro_consulta(saida.path, "forcar") == "1"
-    else:
-        forcar = bool(forcar)
-
-    # Domingo: não alerta (exceto simulação / forçar). O cron já é 1–6 no vercel.json.
-    if agora.weekday() == 6 and not simular and not forcar:
-        escrever_json(saida, {
-            "ok": True,
-            "ignorado": "domingo",
-            "data": hoje_txt,
-            "emailEnviado": False,
-            "detalhe": "Domingo: verificação ignorada.",
-        })
-        return
-
-    status = ler_ultima_sync()
-    data_sync = data_ultima_sync_sp(status)
-    atualizado_hoje = bool(data_sync and data_sync == hoje)
-
-    if atualizado_hoje and not simular and not forcar:
-        escrever_json(saida, {
-            "ok": True,
-            "atualizadoHoje": True,
-            "ultimaSync": (status or {}).get("dataHora") or (status or {}).get("dataHoraIso") or "",
-            "data": hoje_txt,
-            "emailEnviado": False,
-            "detalhe": "Tabela já atualizada hoje; e-mail não enviado.",
-            "cron": eh_cron,
-        })
-        return
-
-    # Cron Vercel e "Limpar Tabela (Teste)" precisam poder disparar mesmo após teste manual
-    # que gravou alerta_nao_atualizado:YYYY-MM-DD no Redis/Blob.
-    if eh_cron and not atualizado_hoje:
-        limpar_trava_alerta_diario(dia_iso)
-
-    ignorar_trava = simular or forcar or eh_cron
-    if not ignorar_trava and alerta_diario_ja_enviado(dia_iso):
-        escrever_json(saida, {
-            "ok": True,
-            "atualizadoHoje": False,
-            "alertaJaEnviado": True,
-            "ultimaSync": (status or {}).get("dataHora") or "",
-            "data": hoje_txt,
-            "emailEnviado": False,
-            "detalhe": "Alerta diário já enviado hoje (trava ativa).",
-        })
-        return
-
-    ok_envio, erro_envio, resend_id = enviar_email_alerta_nao_atualizado(
-        hoje_txt, status, simulado=simular
-    )
-    if not ok_envio:
-        escrever_json(saida, {
-            "ok": False,
-            "atualizadoHoje": False,
-            "erro": "Falha ao enviar alerta por e-mail.",
-            "emailEnviado": False,
-            "erroResend": erro_envio,
-            "detalhe": erro_envio or "Falha Resend.",
-            "ultimaSync": (status or {}).get("dataHora") or "",
-            "data": hoje_txt,
-            "simulado": simular,
-            "cron": eh_cron,
-        }, 502)
-        return
-
-    # Simulação não grava trava (permite retestar). Cron/forcar gravam após o envio.
-    if not simular:
-        marcar_alerta_diario_enviado(dia_iso)
-
-    resposta = {
-        "ok": True,
-        "atualizadoHoje": False,
-        "alertaEnviado": True,
-        "emailEnviado": True,
-        "enviado_para": ALERTA_SYNC_DESTINO,
-        "ultimaSync": (status or {}).get("dataHora") or "",
-        "data": hoje_txt,
-        "simulado": simular,
-        "forcado": forcar,
-        "cron": eh_cron,
-        "detalhe": "E-mail de alerta enviado para %s." % ALERTA_SYNC_DESTINO,
-    }
-    if resend_id:
-        resposta["resendId"] = resend_id
-        resposta["detalhe"] = "E-mail enviado (resendId=%s)." % resend_id
-    escrever_json(saida, resposta)
-
-
-def responder_limpar_tabela(saida, confirmado=False):
-    """Homologação: zera catálogo + ultima_sync + trava diária. Exige auth + confirmação."""
-    if not confirmado and parametro_consulta(saida.path, "confirmar") != "1":
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Confirme a limpeza com ?confirmar=1 ou JSON acao=limpar_tabela.",
-        }, 400)
-        return
-    admin_ok = token_valido(cookie_de(saida.headers.get("Cookie")))
-    sync_ok = bool(token_sync_catalogo()) and autorizacao_sync_catalogo(saida)
-    if not admin_ok and not sync_ok:
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Não autorizado. Entre na Área Restrita ou use Bearer CATALOGO_SYNC_TOKEN.",
-        }, 401)
-        return
-    try:
-        gravar_catalogo_sync([])
-        status_vazio = {
-            "dataHora": None,
-            "dataHoraIso": None,
-            "origem": "",
-            "arquivo": "",
-            "usuario": "",
-            "itensAtivos": 0,
-            "itensDescartados": 0,
-            "somaPreco": "0.00",
-            "somaPrecos": 0,
-            "somaEstoque": 0,
-            "status": "Sem sincronização",
-        }
-        persistir_ultima_sync(status_vazio)
-        limpar_trava_alerta_diario()
-    except Exception as erro:
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Falha ao limpar tabela/status.",
-            "detalhe": str(erro),
-        }, 500)
-        return
-    escrever_json(saida, {
-        "ok": True,
-        "mensagem": "Tabela e status de sincronização limpos com sucesso.",
-    })
-
-
-def responder_catalogo_post(saida):
-    """POST /api/catalogo: JSON com acao (limpar/verificar) ou upload multipart da planilha."""
-    tipo = (saida.headers.get("Content-Type") or "").lower()
-    if "application/json" in tipo:
-        corpo = ler_corpo(saida)
-        if corpo is None:
-            escrever_json(saida, {"ok": False, "erro": "Corpo inválido ou grande demais."}, 413)
-            return
-        try:
-            payload = json.loads(corpo.decode("utf-8") or "{}")
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            escrever_json(saida, {"ok": False, "erro": "JSON inválido."}, 400)
-            return
-        if not isinstance(payload, dict):
-            escrever_json(saida, {"ok": False, "erro": "Payload inválido."}, 400)
-            return
-        acao = str(payload.get("acao") or "").strip().lower().replace("-", "_")
-        if acao == "limpar_tabela":
-            responder_limpar_tabela(saida, confirmado=True)
-            return
-        if acao == "verificar_atualizacao_diaria":
-            # Mesma função do GET do Cron / ?forcar=1 (pipeline Resend homologado).
-            responder_verificar_atualizacao_diaria(
-                saida,
-                forcar=bool(payload.get("forcar")),
-                simular=bool(
-                    payload.get("simularAtraso")
-                    or payload.get("simular_atraso")
-                ),
-            )
-            return
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "acao JSON inválida. Use limpar_tabela ou verificar_atualizacao_diaria.",
-        }, 400)
-        return
-    responder_upload(saida)
-
-
 def celula_matriz(linha, indice, padrao=""):
     if indice < 0 or indice >= len(linha or []):
         return padrao
@@ -1306,68 +922,6 @@ def validar_prechecks_uniplus(matriz):
     carimbo = validar_data_geracao_uniplus(matriz)
     inicio = validar_titulos_colunas_uniplus(matriz)
     return carimbo, inicio
-
-
-def montar_email_alerta_sync(tipo, detalhe="", carimbo=""):
-    tipo = str(tipo or "").strip().lower()
-    detalhe = str(detalhe or "").strip()
-    carimbo = str(carimbo or "").strip() or detalhe or "(carimbo não encontrado)"
-    if tipo == "data_invalida":
-        return (
-            "Atualização Tabela de Preço no SiteGigaeletro",
-            "Olá, o último arquivo encontrado foi gerado em %s, favor gerar o arquivo com a data de hoje." % carimbo,
-        )
-    return (
-        "Estrutura do arquivo - Suspeita de alteração",
-        'Olá, Favor verificar a estrutura do arquivo, devendo conter: Coluna 1 "Código"; '
-        'Coluna 2 "Nome"; Coluna 4 "Preço Unit"; Coluna 5 "Estoque" e Coluna 6 "Tipo de produto".',
-    )
-
-
-def enviar_email_alerta_sync(tipo, detalhe="", carimbo=""):
-    assunto, texto = montar_email_alerta_sync(tipo, detalhe=detalhe, carimbo=carimbo)
-    ok_envio, erro_envio, _resend_id = enviar_resend_alerta(assunto, texto)
-    return ok_envio, erro_envio
-
-
-def responder_alerta_sync(saida):
-    if saida.command != "POST":
-        escrever_json(saida, {"ok": False, "erro": "Método não permitido."}, 405)
-        return
-    if not token_sync_catalogo():
-        escrever_json(saida, {"ok": False, "erro": "CATALOGO_SYNC_TOKEN não configurado no servidor."}, 503)
-        return
-    if not autorizacao_sync_catalogo(saida):
-        escrever_json(saida, {"ok": False, "erro": "Não autorizado."}, 401)
-        return
-    corpo = ler_corpo(saida)
-    if corpo is None:
-        escrever_json(saida, {"ok": False, "erro": "Corpo inválido ou grande demais."}, 413)
-        return
-    try:
-        payload = json.loads(corpo.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        escrever_json(saida, {"ok": False, "erro": "JSON inválido."}, 400)
-        return
-    if not isinstance(payload, dict):
-        escrever_json(saida, {"ok": False, "erro": "Payload inválido."}, 400)
-        return
-    tipo = str(payload.get("tipo") or "").strip().lower()
-    detalhe = str(payload.get("detalhe") or "").strip()
-    carimbo = str(payload.get("carimbo") or "").strip()
-    if tipo not in ("data_invalida", "estrutura_invalida"):
-        escrever_json(saida, {"ok": False, "erro": "tipo deve ser data_invalida ou estrutura_invalida."}, 400)
-        return
-    ok_envio, erro_envio = enviar_email_alerta_sync(tipo, detalhe=detalhe, carimbo=carimbo)
-    if not ok_envio:
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Não foi possível enviar o e-mail de alerta.",
-            "detalhe": erro_envio,
-            "tipo": tipo,
-        }, 502)
-        return
-    escrever_json(saida, {"ok": True, "tipo": tipo, "enviado_para": ALERTA_SYNC_DESTINO})
 
 
 def processar_matriz_uniplus(matriz):
@@ -2651,11 +2205,7 @@ def id_pdf_valido(ident):
 
 
 def parametro_consulta(caminho, chave):
-    """Lê ?chave= da URL. Na Vercel o query às vezes vem só em QUERY_STRING.
-
-    Quando o rewrite define ?acao=..., o path perde os params originais
-    (ex.: simularAtraso); mesclamos com QUERY_STRING do ambiente.
-    """
+    """Lê ?chave= da URL. Na Vercel o query às vezes vem só em QUERY_STRING."""
     valores = {}
     consulta_path = urlparse(caminho or "").query
     if consulta_path:
@@ -5580,29 +5130,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         caminho = self.path.split("?", 1)[0].rstrip("/") or "/"
         acao_catalogo = parametro_consulta(self.path, "acao")
-        if (
-            caminho.endswith("/verificar-atualizacao-diaria")
-            or caminho.endswith("verificar-atualizacao-diaria")
-            or acao_catalogo == "verificar-atualizacao-diaria"
-        ):
-            responder_verificar_atualizacao_diaria(self)
-            return
-        if (
-            caminho.endswith("/limpar-tabela")
-            or caminho.endswith("limpar-tabela")
-            or acao_catalogo == "limpar-tabela"
-        ):
-            responder_limpar_tabela(self)
-            return
         if caminho in ("/api/catalogo/status-sync",) or (
             caminho in ("/api/catalogo", "/api/catalogo.py") and acao_catalogo == "status-sync"
         ):
             responder_status_sync(self)
             return
-        if caminho in ("/api/catalogo", "/api/catalogo.py") and not acao_catalogo:
-            responder_catalogo(self)
-            return
-        if caminho == "/api/catalogo":
+        if caminho in ("/api/catalogo", "/api/catalogo.py"):
             responder_catalogo(self)
             return
         if caminho == "/api/sessao":
@@ -5668,23 +5201,6 @@ class Handler(SimpleHTTPRequestHandler):
             responder_equipe_post(self)
             return
         acao_catalogo = parametro_consulta(self.path, "acao")
-        if (
-            caminho.endswith("/verificar-atualizacao-diaria")
-            or caminho.endswith("verificar-atualizacao-diaria")
-            or acao_catalogo == "verificar-atualizacao-diaria"
-        ):
-            responder_verificar_atualizacao_diaria(self)
-            return
-        if (
-            caminho.endswith("/limpar-tabela")
-            or caminho.endswith("limpar-tabela")
-            or acao_catalogo == "limpar-tabela"
-        ):
-            responder_limpar_tabela(self)
-            return
-        if caminho in ("/api/catalogo/alerta-sync",) or acao_catalogo == "alerta-sync":
-            responder_alerta_sync(self)
-            return
         if caminho == "/api/sincronizar-catalogo" or (
             caminho in ("/api/catalogo", "/api/catalogo.py") and (
                 parametro_consulta(self.path, "sync") == "1" or acao_catalogo == "sincronizar"
@@ -5692,11 +5208,8 @@ class Handler(SimpleHTTPRequestHandler):
         ):
             responder_sincronizar_catalogo(self)
             return
-        if caminho in ("/api/catalogo/upload-manual",) or acao_catalogo == "upload-manual":
+        if caminho in ("/api/catalogo", "/api/catalogo.py", "/api/catalogo/upload-manual") or acao_catalogo == "upload-manual":
             responder_upload(self)
-            return
-        if caminho in ("/api/catalogo", "/api/catalogo.py"):
-            responder_catalogo_post(self)
             return
         self.send_error(404)
 
