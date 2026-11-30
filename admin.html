@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css?v=120">
-  <link rel="stylesheet" href="css/admin.css?v=70">
+  <link rel="stylesheet" href="css/admin.css?v=71">
 </head>
 <body class="gestor">
   <div class="gestor-topo">
@@ -88,6 +88,10 @@
       </label>
       <label>Informe a Senha Padrão
         <input type="password" name="senha" value="" autocomplete="new-password" required>
+      </label>
+      <label data-campo-master hidden>
+        Senha Master do Gestor
+        <input type="password" name="senha_master" value="" autocomplete="new-password" data-senha-master>
       </label>
       <button class="btn btn-preto" type="submit" data-entrar disabled>Entrar</button>
       <p class="aviso aviso-sutil" data-login-erro hidden>Senha Inválida</p>
@@ -367,8 +371,27 @@
     <div class="equipe-acoes-modal-corpo" data-equipe-acoes-corpo></div>
   </div>
   <div class="equipe-acoes-tooltip" data-equipe-acoes-tooltip hidden></div>
+  <div class="overlay equipe-limpar-overlay" data-equipe-limpar-fechar hidden></div>
+  <div class="modal equipe-limpar-modal" data-equipe-limpar-modal hidden role="dialog" aria-modal="true" aria-labelledby="titulo-equipe-limpar">
+    <div class="drawer-head">
+      <h2 id="titulo-equipe-limpar">Confirmar Limpeza do Período</h2>
+      <button type="button" data-equipe-limpar-fechar aria-label="Fechar">×</button>
+    </div>
+    <div class="equipe-limpar-corpo">
+      <p class="equipe-limpar-aviso" data-equipe-limpar-aviso></p>
+      <p class="equipe-limpar-alerta">Esta ação exclui permanentemente acessos e ações do período e não pode ser desfeita.</p>
+      <label>Senha Master do Gestor
+        <input type="password" autocomplete="new-password" data-equipe-limpar-senha value="">
+      </label>
+      <p class="aviso aviso-sutil" data-equipe-limpar-erro hidden></p>
+      <div class="equipe-limpar-acoes">
+        <button class="btn btn-line" type="button" data-equipe-limpar-fechar>Cancelar</button>
+        <button class="btn equipe-limpar-confirmar" type="button" data-equipe-limpar-confirmar>Excluir Permanentemente</button>
+      </div>
+    </div>
+  </div>
   <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="js/pedido-pdf.js?v=15"></script>
-  <script src="js/admin.js?v=93"></script>
+  <script src="js/admin.js?v=94"></script>
 </body>
 </html>

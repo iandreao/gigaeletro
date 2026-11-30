@@ -284,6 +284,11 @@ def senha_admin():
     return "" if em_vercel() else SENHA_TESTE_LOCAL
 
 
+def senha_master():
+    """MASTER_PASSWORD do ambiente (nunca hardcoded). Vazia = Administrador bloqueado."""
+    return (os.environ.get("MASTER_PASSWORD") or "").strip()
+
+
 def segredo_sessao():
     """SEGREDO_SESSAO do ambiente; na Vercel sem a variável nenhuma sessão é emitida nem aceita."""
     valor = (os.environ.get("SEGREDO_SESSAO") or "").strip()
@@ -305,26 +310,63 @@ def senha_confere(senha):
     return hmac.compare_digest(tentativa, esperada.encode("utf-8"))
 
 
-def emitir_token():
+def senha_master_confere(senha):
+    """Senha Master do Gestor, comparada em tempo constante."""
+    esperada = senha_master()
+    if not esperada:
+        return False
+    tentativa = str(senha or "").strip().encode("utf-8")
+    return hmac.compare_digest(tentativa, esperada.encode("utf-8"))
+
+
+def emitir_token(is_master=False):
+    """Token assinado. Formato: expira.papel.nonce.assinatura (papel=1 master, 0 comum)."""
     expira = int(time.time()) + SESSAO_SEGUNDOS
-    carga = f"{expira}.{secrets.token_hex(8)}"
+    papel = "1" if is_master else "0"
+    carga = "%s.%s.%s" % (expira, papel, secrets.token_hex(8))
     assinatura = hmac.new(segredo_sessao(), carga.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{carga}.{assinatura}"
+    return "%s.%s" % (carga, assinatura)
+
+
+def interpretar_token(valor):
+    """Valida o cookie e devolve {ok, is_master}. Aceita token legado de 3 partes (não-master)."""
+    segredo = segredo_sessao()
+    partes = str(valor or "").split(".")
+    if not segredo:
+        return None
+    if len(partes) == 3:
+        carga = partes[0] + "." + partes[1]
+        esperado = hmac.new(segredo, carga.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(partes[2], esperado):
+            return None
+        try:
+            if int(partes[0]) <= time.time():
+                return None
+        except ValueError:
+            return None
+        return {"ok": True, "is_master": False}
+    if len(partes) == 4:
+        carga = partes[0] + "." + partes[1] + "." + partes[2]
+        esperado = hmac.new(segredo, carga.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(partes[3], esperado):
+            return None
+        try:
+            if int(partes[0]) <= time.time():
+                return None
+        except ValueError:
+            return None
+        return {"ok": True, "is_master": partes[1] == "1"}
+    return None
 
 
 def token_valido(valor):
-    segredo = segredo_sessao()
-    partes = str(valor or "").split(".")
-    if not segredo or len(partes) != 3:
-        return False
-    carga = partes[0] + "." + partes[1]
-    esperado = hmac.new(segredo, carga.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(partes[2], esperado):
-        return False
-    try:
-        return int(partes[0]) > time.time()
-    except ValueError:
-        return False
+    info = interpretar_token(valor)
+    return bool(info and info.get("ok"))
+
+
+def sessao_eh_master(saida):
+    info = interpretar_token(cookie_de(saida.headers.get("Cookie")))
+    return bool(info and info.get("ok") and info.get("is_master"))
 
 
 def cookie_de(cabecalho):
@@ -2172,7 +2214,11 @@ def caminho_api(saida):
 
 
 def responder_sessao(saida):
-    escrever_json(saida, {"ok": token_valido(cookie_de(saida.headers.get("Cookie")))})
+    info = interpretar_token(cookie_de(saida.headers.get("Cookie")))
+    if not info or not info.get("ok"):
+        escrever_json(saida, {"ok": False, "isMaster": False})
+        return
+    escrever_json(saida, {"ok": True, "isMaster": bool(info.get("is_master"))})
 
 
 def responder_auditoria(saida):
@@ -2302,6 +2348,28 @@ def responder_equipe_post(saida):
             escrever_json(saida, dados_resumo)
             return
         if acao == "limpar_periodo" or dados.get("limpar_periodo"):
+            if not sessao_eh_master(saida):
+                escrever_json(saida, {
+                    "ok": False,
+                    "erro": "Apenas o Administrador com Senha Master pode limpar o período.",
+                }, 403)
+                return
+            if not senha_master():
+                escrever_json(saida, {
+                    "ok": False,
+                    "erro": "Senha Master não configurada no servidor.",
+                }, 503)
+                return
+            if not senha_master_confere(
+                dados.get("senha_master")
+                or dados.get("masterPassword")
+                or dados.get("senhaMaster")
+            ):
+                escrever_json(saida, {
+                    "ok": False,
+                    "erro": "Senha Master do Gestor inválida",
+                }, 403)
+                return
             excluidos, erro = limpar_periodo_equipe(
                 dados.get("periodo") or dados.get("filtro") or "todos"
             )
@@ -2370,6 +2438,24 @@ def responder_login(saida):
     if not operador:
         escrever_json(saida, {"ok": False, "erro": "Selecione quem está acessando."}, 400)
         return
+    is_master = False
+    if operador.casefold() == EQUIPE_ADMIN.casefold():
+        if not senha_master():
+            escrever_json(saida, {
+                "ok": False,
+                "erro": "Senha Master não configurada no servidor.",
+            }, 503)
+            return
+        master_informada = (
+            dados.get("senha_master")
+            or dados.get("masterPassword")
+            or dados.get("senhaMaster")
+            or ""
+        )
+        if not senha_master_confere(master_informada):
+            escrever_json(saida, {"ok": False, "erro": "Senha Master do Gestor inválida"}, 403)
+            return
+        is_master = True
     agente = saida.headers.get("User-Agent") or ""
     try:
         gravar_log_equipe(operador, "Acessou a Área Restrita", dispositivo_equipe(dados.get("dispositivo"), agente))
@@ -2377,8 +2463,8 @@ def responder_login(saida):
         print("equipe: falha ao registrar acesso (%s)" % erro, file=sys.stderr, flush=True)
     escrever_json(
         saida,
-        {"ok": True, "funcionario": operador},
-        extra=[("Set-Cookie", cabecalho_cookie(emitir_token()))],
+        {"ok": True, "funcionario": operador, "isMaster": is_master},
+        extra=[("Set-Cookie", cabecalho_cookie(emitir_token(is_master=is_master)))],
     )
 
 

@@ -33,6 +33,7 @@
 (function () {
   var SESSAO = "gigaeletro-admin";
   var OPERADOR = "gigaeletro_operador";
+  var IS_MASTER = "gigaeletro_is_master";
   var ultimaAbaLog = "";
 
   var formSenha = document.querySelector("[data-admin-senha]");
@@ -47,6 +48,8 @@
   var loginAdmin = document.querySelector("[data-login-admin]");
   var erroLogin = document.querySelector("[data-login-erro]");
   var campoSenha = loginAdmin ? loginAdmin.elements.senha : null;
+  var campoMasterWrap = document.querySelector("[data-campo-master]");
+  var campoSenhaMaster = document.querySelector("[data-senha-master]");
   var campoFuncionario = document.getElementById("admin-funcionario-select");
   var botaoEntrar = loginAdmin ? loginAdmin.querySelector("[data-entrar]") : null;
   var operadorEl = document.querySelector("[data-gestor-operador]");
@@ -67,16 +70,41 @@
     } catch (erro) {}
   }
 
-  function ehAdministradorOperador() {
-    return lerOperador().normalize("NFC").toLowerCase() === "administrador";
+  function lerIsMaster() {
+    try { return sessionStorage.getItem(IS_MASTER) === "1"; } catch (erro) { return false; }
+  }
+
+  function gravarIsMaster(ativo) {
+    try {
+      if (ativo) sessionStorage.setItem(IS_MASTER, "1");
+      else sessionStorage.removeItem(IS_MASTER);
+    } catch (erro) {}
+  }
+
+  function ehSessaoMaster() {
+    return lerOperador().normalize("NFC").toLowerCase() === "administrador" && lerIsMaster();
+  }
+
+  function funcionarioEhAdministrador(nome) {
+    return String(nome || "").normalize("NFC").toLowerCase() === "administrador";
+  }
+
+  function atualizarCampoMasterLogin() {
+    var admin = funcionarioEhAdministrador(campoFuncionario && campoFuncionario.value);
+    if (campoMasterWrap) campoMasterWrap.hidden = !admin;
+    if (campoSenhaMaster) {
+      campoSenhaMaster.required = !!admin;
+      if (!admin) campoSenhaMaster.value = "";
+    }
+    atualizarEntrar();
   }
 
   function atualizarBotaoLimparPeriodoEquipe() {
     var botao = document.querySelector("[data-equipe-limpar-periodo]");
     if (!botao) return;
-    var admin = ehAdministradorOperador();
-    botao.hidden = !admin;
-    if (!admin) botao.disabled = true;
+    var master = ehSessaoMaster();
+    botao.hidden = !master;
+    if (!master) botao.disabled = true;
     else if (botao.dataset.busy !== "1") botao.disabled = false;
   }
 
@@ -109,11 +137,15 @@
   function atualizarEntrar() {
     var temSenha = !!(campoSenha && campoSenha.value.length > 0);
     var temFuncionario = !!(campoFuncionario && campoFuncionario.value);
-    if (botaoEntrar) botaoEntrar.disabled = !(temSenha && temFuncionario);
+    var admin = funcionarioEhAdministrador(campoFuncionario && campoFuncionario.value);
+    var temMaster = !admin || !!(campoSenhaMaster && campoSenhaMaster.value.length > 0);
+    if (botaoEntrar) botaoEntrar.disabled = !(temSenha && temFuncionario && temMaster);
   }
 
   function limparCampoSenha() {
     if (campoSenha) campoSenha.value = "";
+    if (campoSenhaMaster) campoSenhaMaster.value = "";
+    atualizarCampoMasterLogin();
     atualizarEntrar();
   }
 
@@ -155,15 +187,29 @@
   /* Voltar/avançar no histórico restaura a página do cache com o campo preenchido. */
   window.addEventListener("pageshow", limparCampoSenha);
   if (campoSenha) {
-    campoSenha.addEventListener("focus", limparCampoSenha);
+    /* Limpa só a senha da loja no foco (anti-autofill), sem apagar a Senha Master. */
+    campoSenha.addEventListener("focus", function () {
+      campoSenha.value = "";
+      atualizarEntrar();
+    });
     campoSenha.addEventListener("input", atualizarEntrar);
     campoSenha.addEventListener("input", function () {
       if (erroLogin && campoSenha.value.length > 0) erroLogin.hidden = true;
     });
   }
-  if (campoFuncionario) {
-    campoFuncionario.addEventListener("change", atualizarEntrar);
+  if (campoSenhaMaster) {
+    campoSenhaMaster.addEventListener("input", atualizarEntrar);
+    campoSenhaMaster.addEventListener("input", function () {
+      if (erroLogin && campoSenhaMaster.value.length > 0) erroLogin.hidden = true;
+    });
   }
+  if (campoFuncionario) {
+    campoFuncionario.addEventListener("change", function () {
+      atualizarCampoMasterLogin();
+      atualizarEntrar();
+    });
+  }
+  atualizarCampoMasterLogin();
 
   function avisoLogin(texto) {
     if (!erroLogin) return;
@@ -173,7 +219,7 @@
 
   function ocultarModaisPainel() {
     if (typeof liberarPdfDetalhe === "function") liberarPdfDetalhe();
-    document.querySelectorAll("[data-detalhe], .overlay[data-fechar-detalhe], [data-equipe-acoes-modal], .equipe-acoes-overlay, [data-equipe-acoes-tooltip]").forEach(function (el) {
+    document.querySelectorAll("[data-detalhe], .overlay[data-fechar-detalhe], [data-equipe-acoes-modal], .equipe-acoes-overlay, [data-equipe-acoes-tooltip], [data-equipe-limpar-modal], .equipe-limpar-overlay").forEach(function (el) {
       el.hidden = true;
       el.style.removeProperty("display");
     });
@@ -183,6 +229,13 @@
     if (corpoEquipe) corpoEquipe.innerHTML = "";
     var botaoImprimir = document.querySelector("[data-detalhe-imprimir]");
     if (botaoImprimir) botaoImprimir.hidden = true;
+    var senhaLimpar = document.querySelector("[data-equipe-limpar-senha]");
+    if (senhaLimpar) senhaLimpar.value = "";
+    var erroLimpar = document.querySelector("[data-equipe-limpar-erro]");
+    if (erroLimpar) {
+      erroLimpar.hidden = true;
+      erroLimpar.textContent = "";
+    }
   }
 
   ocultarModaisPainel();
@@ -209,16 +262,20 @@
     return resposta.json();
   }).then(function (corpo) {
     if (!corpo || !corpo.ok) {
+      gravarIsMaster(false);
       mostrarLogin();
       return;
     }
     if (!lerOperador()) {
+      gravarIsMaster(false);
       mostrarLogin();
       return;
     }
+    gravarIsMaster(!!corpo.isMaster);
     if (loginAdmin) loginAdmin.hidden = true;
     mostrarPainel();
   }).catch(function () {
+    gravarIsMaster(false);
     mostrarLogin();
   });
 
@@ -228,17 +285,31 @@
       var dadosLogin = new FormData(loginAdmin);
       var senha = String(dadosLogin.get("senha") || "").trim();
       var funcionario = String(dadosLogin.get("funcionario") || "").trim();
+      var senhaMaster = String(dadosLogin.get("senha_master") || "").trim();
+      var payloadLogin = {
+        senha: senha,
+        funcionario: funcionario,
+        dispositivo: dispositivoPainel()
+      };
+      if (funcionarioEhAdministrador(funcionario)) {
+        payloadLogin.senha_master = senhaMaster;
+      }
       limparCampoSenha();
       if (erroLogin) erroLogin.hidden = true;
       if (!funcionario) {
         avisoLogin("Selecione quem está acessando.");
         return;
       }
+      if (funcionarioEhAdministrador(funcionario) && !senhaMaster) {
+        avisoLogin("Informe a Senha Master do Gestor.");
+        if (campoSenhaMaster) campoSenhaMaster.focus();
+        return;
+      }
       fetch("/api/login", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ senha: senha, funcionario: funcionario, dispositivo: dispositivoPainel() })
+        body: JSON.stringify(payloadLogin)
       }).then(function (resposta) {
         return resposta.json().catch(function () { return null; }).then(function (corpo) {
           return { status: resposta.status, corpo: corpo };
@@ -249,10 +320,12 @@
           limparCampoSenha();
           /* 503 é falta de configuração no servidor, não senha errada. */
           avisoLogin(resultado.status === 503 && corpo && corpo.erro ? corpo.erro : (corpo && corpo.erro ? corpo.erro : "Senha Inválida"));
-          if (campoSenha) campoSenha.focus();
+          if (funcionarioEhAdministrador(funcionario) && campoSenhaMaster) campoSenhaMaster.focus();
+          else if (campoSenha) campoSenha.focus();
           return;
         }
         gravarOperador(corpo.funcionario || funcionario);
+        gravarIsMaster(!!corpo.isMaster);
         loginAdmin.hidden = true;
         mostrarPainel();
       }).catch(function () {
@@ -270,6 +343,7 @@
       sessionStorage.removeItem(SESSAO);
       sessionStorage.removeItem("gigaeletro-auditoria");
       gravarOperador("");
+      gravarIsMaster(false);
       fetch("/api/logout", { method: "POST", credentials: "same-origin" }).finally(function () {
         window.location.replace("/");
       });
@@ -279,6 +353,7 @@
   document.addEventListener("click", function (evento) {
     if (!evento.target.closest("[data-trocar-operador]")) return;
     gravarOperador("");
+    gravarIsMaster(false);
     fetch("/api/logout", { method: "POST", credentials: "same-origin" }).finally(function () {
       mostrarLogin();
     });
@@ -2303,58 +2378,152 @@
     });
   }
 
+  var modalEquipeLimpar = document.querySelector("[data-equipe-limpar-modal]");
+  var avisoEquipeLimpar = document.querySelector("[data-equipe-limpar-aviso]");
+  var campoEquipeLimparSenha = document.querySelector("[data-equipe-limpar-senha]");
+  var erroEquipeLimpar = document.querySelector("[data-equipe-limpar-erro]");
+  var botaoEquipeLimparConfirmar = document.querySelector("[data-equipe-limpar-confirmar]");
+
+  function fecharModalLimparPeriodo() {
+    if (modalEquipeLimpar) {
+      modalEquipeLimpar.hidden = true;
+      modalEquipeLimpar.style.removeProperty("display");
+    }
+    document.querySelectorAll(".equipe-limpar-overlay").forEach(function (el) {
+      el.hidden = true;
+      el.style.removeProperty("display");
+    });
+    if (campoEquipeLimparSenha) campoEquipeLimparSenha.value = "";
+    if (erroEquipeLimpar) {
+      erroEquipeLimpar.hidden = true;
+      erroEquipeLimpar.textContent = "";
+    }
+    if (botaoEquipeLimparConfirmar) botaoEquipeLimparConfirmar.disabled = false;
+  }
+
+  function abrirModalLimparPeriodo() {
+    if (!ehSessaoMaster() || !modalEquipeLimpar) {
+      atualizarBotaoLimparPeriodoEquipe();
+      return;
+    }
+    var rotulo = rotuloPeriodoEquipe(equipePeriodo);
+    if (avisoEquipeLimpar) {
+      avisoEquipeLimpar.textContent = "Tem certeza que deseja excluir permanentemente os acessos e ações do período selecionado (" +
+        rotulo + ")?";
+    }
+    if (campoEquipeLimparSenha) campoEquipeLimparSenha.value = "";
+    if (erroEquipeLimpar) {
+      erroEquipeLimpar.hidden = true;
+      erroEquipeLimpar.textContent = "";
+    }
+    document.querySelectorAll(".equipe-limpar-overlay").forEach(function (el) {
+      el.hidden = false;
+      el.style.removeProperty("display");
+    });
+    modalEquipeLimpar.hidden = false;
+    modalEquipeLimpar.style.removeProperty("display");
+    if (campoEquipeLimparSenha) campoEquipeLimparSenha.focus();
+  }
+
+  function confirmarLimparPeriodoMaster() {
+    if (!ehSessaoMaster()) {
+      fecharModalLimparPeriodo();
+      atualizarBotaoLimparPeriodoEquipe();
+      return;
+    }
+    var senhaMaster = campoEquipeLimparSenha ? String(campoEquipeLimparSenha.value || "").trim() : "";
+    if (!senhaMaster) {
+      if (erroEquipeLimpar) {
+        erroEquipeLimpar.hidden = false;
+        erroEquipeLimpar.textContent = "Informe a Senha Master do Gestor.";
+      }
+      if (campoEquipeLimparSenha) campoEquipeLimparSenha.focus();
+      return;
+    }
+    if (botaoEquipeLimparConfirmar) botaoEquipeLimparConfirmar.disabled = true;
+    if (botaoEquipeLimparPeriodo) {
+      botaoEquipeLimparPeriodo.dataset.busy = "1";
+      botaoEquipeLimparPeriodo.disabled = true;
+    }
+    feedbackLimparPeriodoEquipe("Limpando período…", true);
+    fetch("/api/equipe/resumo", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        acao: "limpar_periodo",
+        periodo: periodoApiEquipe(equipePeriodo),
+        senha_master: senhaMaster,
+        operador: lerOperador()
+      })
+    }).then(function (resposta) {
+      return resposta.json().catch(function () { return null; }).then(function (corpo) {
+        if (resposta.status === 401) {
+          window.location.replace("/");
+          throw new Error("Sessão expirada.");
+        }
+        if (!resposta.ok || !corpo || !corpo.ok) {
+          throw new Error((corpo && corpo.erro) || "Não foi possível limpar o período.");
+        }
+        return corpo;
+      });
+    }).then(function (corpo) {
+      equipeDados = corpo;
+      renderEquipeCadastro(corpo.funcionarios || []);
+      renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
+      fecharModalLimparPeriodo();
+      var n = Number(corpo.excluidos || 0);
+      feedbackLimparPeriodoEquipe(
+        n === 1 ? "1 registro excluído do período." : (n + " registros excluídos do período."),
+        true
+      );
+    }).catch(function (falha) {
+      if (erroEquipeLimpar) {
+        erroEquipeLimpar.hidden = false;
+        erroEquipeLimpar.textContent = falha && falha.message ? falha.message : "Falha ao limpar o período.";
+      }
+      feedbackLimparPeriodoEquipe(
+        falha && falha.message ? falha.message : "Falha ao limpar o período.",
+        false
+      );
+      if (campoEquipeLimparSenha) {
+        campoEquipeLimparSenha.value = "";
+        campoEquipeLimparSenha.focus();
+      }
+    }).then(function () {
+      if (botaoEquipeLimparConfirmar) botaoEquipeLimparConfirmar.disabled = false;
+      if (botaoEquipeLimparPeriodo) botaoEquipeLimparPeriodo.dataset.busy = "0";
+      atualizarBotaoLimparPeriodoEquipe();
+    });
+  }
+
   if (botaoEquipeLimparPeriodo) {
     botaoEquipeLimparPeriodo.addEventListener("click", function () {
-      if (!ehAdministradorOperador()) {
+      if (!ehSessaoMaster()) {
         atualizarBotaoLimparPeriodoEquipe();
         return;
       }
       if (botaoEquipeLimparPeriodo.disabled) return;
-      var rotulo = rotuloPeriodoEquipe(equipePeriodo);
-      var mensagem = "Tem certeza que deseja excluir permanentemente os acessos e ações do período selecionado (" +
-        rotulo + ")? Esta ação não pode ser desfeita.";
-      if (!window.confirm(mensagem)) return;
-      botaoEquipeLimparPeriodo.dataset.busy = "1";
-      botaoEquipeLimparPeriodo.disabled = true;
-      feedbackLimparPeriodoEquipe("Limpando período…", true);
-      fetch("/api/equipe/resumo", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          acao: "limpar_periodo",
-          periodo: periodoApiEquipe(equipePeriodo),
-          operador: lerOperador()
-        })
-      }).then(function (resposta) {
-        return resposta.json().catch(function () { return null; }).then(function (corpo) {
-          if (resposta.status === 401) {
-            window.location.replace("/");
-            throw new Error("Sessão expirada.");
-          }
-          if (!resposta.ok || !corpo || !corpo.ok) {
-            throw new Error((corpo && corpo.erro) || "Não foi possível limpar o período.");
-          }
-          return corpo;
-        });
-      }).then(function (corpo) {
-        equipeDados = corpo;
-        renderEquipeCadastro(corpo.funcionarios || []);
-        renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
-        var n = Number(corpo.excluidos || 0);
-        feedbackLimparPeriodoEquipe(
-          n === 1 ? "1 registro excluído do período." : (n + " registros excluídos do período."),
-          true
-        );
-      }).catch(function (falha) {
-        feedbackLimparPeriodoEquipe(
-          falha && falha.message ? falha.message : "Falha ao limpar o período.",
-          false
-        );
-      }).then(function () {
-        botaoEquipeLimparPeriodo.dataset.busy = "0";
-        atualizarBotaoLimparPeriodoEquipe();
-      });
+      abrirModalLimparPeriodo();
+    });
+  }
+
+  if (botaoEquipeLimparConfirmar) {
+    botaoEquipeLimparConfirmar.addEventListener("click", confirmarLimparPeriodoMaster);
+  }
+
+  document.addEventListener("click", function (evento) {
+    if (evento.target.closest("[data-equipe-limpar-fechar]")) {
+      fecharModalLimparPeriodo();
+    }
+  });
+
+  if (campoEquipeLimparSenha) {
+    campoEquipeLimparSenha.addEventListener("keydown", function (evento) {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        confirmarLimparPeriodoMaster();
+      }
     });
   }
 

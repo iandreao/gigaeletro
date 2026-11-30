@@ -165,6 +165,10 @@ body.gestor .brand img {
   border: 1px solid #6b7280;
   background: var(--gray-50);
 }
+.gestor-login label[data-campo-master] {
+  display: grid;
+  gap: 0.35rem;
+}
 .gestor-login input[type="password"]:focus {
   border-color: var(--ink);
   background: var(--white);
@@ -836,6 +840,65 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   font-size: 0.8rem;
   line-height: 1.35;
   color: #15803d;
+}
+.equipe-limpar-overlay {
+  z-index: 85;
+}
+.equipe-limpar-modal {
+  z-index: 86;
+  width: min(420px, calc(100vw - 1.5rem));
+  max-width: 100%;
+}
+.equipe-limpar-corpo {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 1rem;
+}
+.equipe-limpar-aviso {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #1f2937;
+}
+.equipe-limpar-alerta {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #b91c1c;
+}
+.equipe-limpar-corpo label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #374151;
+}
+.equipe-limpar-corpo input[type="password"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.45rem;
+  font: inherit;
+}
+.equipe-limpar-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+}
+.equipe-limpar-confirmar,
+.equipe-limpar-modal .equipe-limpar-confirmar.btn {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+.equipe-limpar-confirmar:hover,
+.equipe-limpar-modal .equipe-limpar-confirmar.btn:hover {
+  background: #991b1b;
+  border-color: #991b1b;
 }
 .equipe-bloco h2 {
   margin: 0 0 0.65rem;
