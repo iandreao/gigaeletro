@@ -2420,8 +2420,8 @@ def responder_equipe_delete(saida):
 
 def responder_login(saida):
     corpo = ler_corpo(saida)
-    if not acesso_configurado():
-        escrever_json(saida, {"ok": False, "erro": "Área Restrita indisponível: ADMIN_PASSWORD e SEGREDO_SESSAO não configurados no servidor."}, 503)
+    if not segredo_sessao():
+        escrever_json(saida, {"ok": False, "erro": "Área Restrita indisponível: SEGREDO_SESSAO não configurado no servidor."}, 503)
         return
     if corpo is None:
         escrever_json(saida, {"ok": False, "erro": "Senha incorreta"}, 400)
@@ -2431,13 +2431,14 @@ def responder_login(saida):
     except (json.JSONDecodeError, UnicodeDecodeError):
         escrever_json(saida, {"ok": False, "erro": "Senha incorreta"}, 400)
         return
-    if not isinstance(dados, dict) or not senha_confere(dados.get("senha")):
-        escrever_json(saida, {"ok": False, "erro": "Senha incorreta"}, 403)
+    if not isinstance(dados, dict):
+        escrever_json(saida, {"ok": False, "erro": "Senha incorreta"}, 400)
         return
-    operador = funcionario_permitido(dados.get("funcionario") or dados.get("operador") or EQUIPE_ADMIN)
+    operador = funcionario_permitido(dados.get("funcionario") or dados.get("operador") or "")
     if not operador:
         escrever_json(saida, {"ok": False, "erro": "Selecione quem está acessando."}, 400)
         return
+    senha_informada = dados.get("senha") or ""
     is_master = False
     if operador.casefold() == EQUIPE_ADMIN.casefold():
         if not senha_master():
@@ -2446,16 +2447,20 @@ def responder_login(saida):
                 "erro": "Senha Master não configurada no servidor.",
             }, 503)
             return
-        master_informada = (
-            dados.get("senha_master")
-            or dados.get("masterPassword")
-            or dados.get("senhaMaster")
-            or ""
-        )
-        if not senha_master_confere(master_informada):
+        if not senha_master_confere(senha_informada):
             escrever_json(saida, {"ok": False, "erro": "Senha Master do Gestor inválida"}, 403)
             return
         is_master = True
+    else:
+        if not senha_admin():
+            escrever_json(saida, {
+                "ok": False,
+                "erro": "Área Restrita indisponível: ADMIN_PASSWORD não configurada no servidor.",
+            }, 503)
+            return
+        if not senha_confere(senha_informada):
+            escrever_json(saida, {"ok": False, "erro": "Senha incorreta"}, 403)
+            return
     agente = saida.headers.get("User-Agent") or ""
     try:
         gravar_log_equipe(operador, "Acessou a Área Restrita", dispositivo_equipe(dados.get("dispositivo"), agente))

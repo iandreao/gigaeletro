@@ -165,9 +165,10 @@ body.gestor .brand img {
   border: 1px solid #6b7280;
   background: var(--gray-50);
 }
-.gestor-login label[data-campo-master] {
-  display: grid;
-  gap: 0.35rem;
+.gestor-login input[type="password"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--gray-100);
 }
 .gestor-login input[type="password"]:focus {
   border-color: var(--ink);

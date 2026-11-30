@@ -48,8 +48,7 @@
   var loginAdmin = document.querySelector("[data-login-admin]");
   var erroLogin = document.querySelector("[data-login-erro]");
   var campoSenha = loginAdmin ? loginAdmin.elements.senha : null;
-  var campoMasterWrap = document.querySelector("[data-campo-master]");
-  var campoSenhaMaster = document.querySelector("[data-senha-master]");
+  var textoSenha = document.querySelector("[data-senha-texto]");
   var campoFuncionario = document.getElementById("admin-funcionario-select");
   var botaoEntrar = loginAdmin ? loginAdmin.querySelector("[data-entrar]") : null;
   var operadorEl = document.querySelector("[data-gestor-operador]");
@@ -89,12 +88,19 @@
     return String(nome || "").normalize("NFC").toLowerCase() === "administrador";
   }
 
-  function atualizarCampoMasterLogin() {
-    var admin = funcionarioEhAdministrador(campoFuncionario && campoFuncionario.value);
-    if (campoMasterWrap) campoMasterWrap.hidden = !admin;
-    if (campoSenhaMaster) {
-      campoSenhaMaster.required = !!admin;
-      if (!admin) campoSenhaMaster.value = "";
+  function atualizarCampoSenhaLogin(limparValor) {
+    var operador = campoFuncionario ? String(campoFuncionario.value || "").trim() : "";
+    var admin = funcionarioEhAdministrador(operador);
+    var habilitado = !!operador;
+    if (textoSenha) {
+      if (!habilitado) textoSenha.textContent = "Selecione quem está acessando";
+      else if (admin) textoSenha.textContent = "Informe a Senha Master";
+      else textoSenha.textContent = "Informe a Senha Padrão";
+    }
+    if (campoSenha) {
+      campoSenha.disabled = !habilitado;
+      campoSenha.required = habilitado;
+      if (limparValor || !habilitado) campoSenha.value = "";
     }
     atualizarEntrar();
   }
@@ -135,18 +141,13 @@
   }
 
   function atualizarEntrar() {
-    var temSenha = !!(campoSenha && campoSenha.value.length > 0);
-    var temFuncionario = !!(campoFuncionario && campoFuncionario.value);
-    var admin = funcionarioEhAdministrador(campoFuncionario && campoFuncionario.value);
-    var temMaster = !admin || !!(campoSenhaMaster && campoSenhaMaster.value.length > 0);
-    if (botaoEntrar) botaoEntrar.disabled = !(temSenha && temFuncionario && temMaster);
+    var temFuncionario = !!(campoFuncionario && String(campoFuncionario.value || "").trim());
+    var temSenha = !!(campoSenha && !campoSenha.disabled && campoSenha.value.length > 0);
+    if (botaoEntrar) botaoEntrar.disabled = !(temSenha && temFuncionario);
   }
 
   function limparCampoSenha() {
-    if (campoSenha) campoSenha.value = "";
-    if (campoSenhaMaster) campoSenhaMaster.value = "";
-    atualizarCampoMasterLogin();
-    atualizarEntrar();
+    atualizarCampoSenhaLogin(true);
   }
 
   function popularSelectFuncionarios(nomes) {
@@ -166,7 +167,7 @@
       return '<option value="' + escapar(nome) + '">' + escapar(nome) + "</option>";
     }).join("");
     if (atual && lista.indexOf(atual) >= 0) campoFuncionario.value = atual;
-    atualizarEntrar();
+    atualizarCampoSenhaLogin(false);
   }
 
   function carregarFuncionariosLogin() {
@@ -187,8 +188,8 @@
   /* Voltar/avançar no histórico restaura a página do cache com o campo preenchido. */
   window.addEventListener("pageshow", limparCampoSenha);
   if (campoSenha) {
-    /* Limpa só a senha da loja no foco (anti-autofill), sem apagar a Senha Master. */
     campoSenha.addEventListener("focus", function () {
+      if (campoSenha.disabled) return;
       campoSenha.value = "";
       atualizarEntrar();
     });
@@ -197,19 +198,11 @@
       if (erroLogin && campoSenha.value.length > 0) erroLogin.hidden = true;
     });
   }
-  if (campoSenhaMaster) {
-    campoSenhaMaster.addEventListener("input", atualizarEntrar);
-    campoSenhaMaster.addEventListener("input", function () {
-      if (erroLogin && campoSenhaMaster.value.length > 0) erroLogin.hidden = true;
-    });
-  }
   if (campoFuncionario) {
     campoFuncionario.addEventListener("change", function () {
-      atualizarCampoMasterLogin();
-      atualizarEntrar();
+      atualizarCampoSenhaLogin(true);
     });
   }
-  atualizarCampoMasterLogin();
 
   function avisoLogin(texto) {
     if (!erroLogin) return;
@@ -243,11 +236,11 @@
   function mostrarLogin() {
     ocultarModaisPainel();
     document.querySelectorAll("[data-area-restrita]").forEach(function (area) { area.hidden = true; });
+    if (campoFuncionario) campoFuncionario.value = "";
     limparCampoSenha();
     carregarFuncionariosLogin();
     if (loginAdmin) loginAdmin.hidden = false;
     if (campoFuncionario) campoFuncionario.focus();
-    else if (campoSenha) campoSenha.focus();
   }
 
   var fecharLogin = document.querySelector("[data-fechar-login]");
@@ -285,26 +278,23 @@
       var dadosLogin = new FormData(loginAdmin);
       var senha = String(dadosLogin.get("senha") || "").trim();
       var funcionario = String(dadosLogin.get("funcionario") || "").trim();
-      var senhaMaster = String(dadosLogin.get("senha_master") || "").trim();
       var payloadLogin = {
         senha: senha,
         funcionario: funcionario,
         dispositivo: dispositivoPainel()
       };
-      if (funcionarioEhAdministrador(funcionario)) {
-        payloadLogin.senha_master = senhaMaster;
-      }
-      limparCampoSenha();
       if (erroLogin) erroLogin.hidden = true;
       if (!funcionario) {
         avisoLogin("Selecione quem está acessando.");
+        if (campoFuncionario) campoFuncionario.focus();
         return;
       }
-      if (funcionarioEhAdministrador(funcionario) && !senhaMaster) {
-        avisoLogin("Informe a Senha Master do Gestor.");
-        if (campoSenhaMaster) campoSenhaMaster.focus();
+      if (!senha) {
+        avisoLogin(funcionarioEhAdministrador(funcionario) ? "Informe a Senha Master." : "Informe a Senha Padrão.");
+        if (campoSenha && !campoSenha.disabled) campoSenha.focus();
         return;
       }
+      limparCampoSenha();
       fetch("/api/login", {
         method: "POST",
         credentials: "same-origin",
@@ -320,8 +310,7 @@
           limparCampoSenha();
           /* 503 é falta de configuração no servidor, não senha errada. */
           avisoLogin(resultado.status === 503 && corpo && corpo.erro ? corpo.erro : (corpo && corpo.erro ? corpo.erro : "Senha Inválida"));
-          if (funcionarioEhAdministrador(funcionario) && campoSenhaMaster) campoSenhaMaster.focus();
-          else if (campoSenha) campoSenha.focus();
+          if (campoSenha && !campoSenha.disabled) campoSenha.focus();
           return;
         }
         gravarOperador(corpo.funcionario || funcionario);
@@ -331,7 +320,7 @@
       }).catch(function () {
         limparCampoSenha();
         avisoLogin("Sem conexão com o servidor. Tente novamente.");
-        if (campoSenha) campoSenha.focus();
+        if (campoSenha && !campoSenha.disabled) campoSenha.focus();
       });
     });
   }

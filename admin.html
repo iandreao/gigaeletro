@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css?v=120">
-  <link rel="stylesheet" href="css/admin.css?v=71">
+  <link rel="stylesheet" href="css/admin.css?v=72">
 </head>
 <body class="gestor">
   <div class="gestor-topo">
@@ -86,12 +86,9 @@
           <option value="Administrador">Administrador</option>
         </select>
       </label>
-      <label>Informe a Senha Padrão
-        <input type="password" name="senha" value="" autocomplete="new-password" required>
-      </label>
-      <label data-campo-master hidden>
-        Senha Master do Gestor
-        <input type="password" name="senha_master" value="" autocomplete="new-password" data-senha-master>
+      <label data-senha-rotulo>
+        <span data-senha-texto>Selecione quem está acessando</span>
+        <input type="password" name="senha" value="" autocomplete="new-password" disabled>
       </label>
       <button class="btn btn-preto" type="submit" data-entrar disabled>Entrar</button>
       <p class="aviso aviso-sutil" data-login-erro hidden>Senha Inválida</p>
@@ -392,6 +389,6 @@
   </div>
   <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="js/pedido-pdf.js?v=15"></script>
-  <script src="js/admin.js?v=94"></script>
+  <script src="js/admin.js?v=95"></script>
 </body>
 </html>
