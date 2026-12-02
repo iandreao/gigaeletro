@@ -111,18 +111,43 @@
     }
 
     function desenharCliente(y) {
-      var alturas = [11, 11, 11, 11];
-      var linhas = [
-        [["Nome:", cliente.nome, 0.5], ["CPF/CNPJ:", cliente.documento, 0.5]],
-        [["End:", cliente.endereco, 0.72], ["Nr:", cliente.numero, 0.28]],
-        [
-          ["Cidade:", cliente.cidade, 0.34],
-          ["Bairro:", cliente.bairro, 0.34],
-          ["UF:", cliente.uf, 0.12],
-          ["CEP:", cliente.cep, 0.2]
-        ],
-        [["Telefone / Celular:", cliente.celular, 0.5], ["e-mail:", cliente.email, 0.5]]
-      ];
+      var temEndereco = !!(
+        String(cliente.endereco || "").trim() ||
+        String(cliente.numero || "").trim() ||
+        String(cliente.cidade || "").trim() ||
+        String(cliente.bairro || "").trim() ||
+        String(cliente.uf || "").trim() ||
+        String(cliente.cep || "").trim()
+      );
+      var linhas;
+      var alturas;
+      if (temEndereco) {
+        alturas = [11, 11, 11, 11];
+        linhas = [
+          [["Nome:", cliente.nome, 0.5], ["CPF/CNPJ:", cliente.documento, 0.5]],
+          [["End:", cliente.endereco, 0.72], ["Nr:", cliente.numero, 0.28]],
+          [
+            ["Cidade:", cliente.cidade, 0.34],
+            ["Bairro:", cliente.bairro, 0.34],
+            ["UF:", cliente.uf, 0.12],
+            ["CEP:", cliente.cep, 0.2]
+          ],
+          [
+            ["Telefone / Celular:", String(cliente.celular || "").trim() || "Não informado", 0.5],
+            ["e-mail:", String(cliente.email || "").trim() || "Não informado", 0.5]
+          ]
+        ];
+      } else {
+        alturas = [11, 11, 11];
+        linhas = [
+          [["Nome:", cliente.nome, 0.5], ["CPF/CNPJ:", cliente.documento, 0.5]],
+          [["Endereço:", "Endereço não informado", 1]],
+          [
+            ["Telefone / Celular:", String(cliente.celular || "").trim() || "Não informado", 0.5],
+            ["e-mail:", String(cliente.email || "").trim() || "Não informado", 0.5]
+          ]
+        ];
+      }
       var alturaGrade = alturas.reduce(function (soma, atual) { return soma + atual; }, 0);
       traco();
       doc.rect(margem, y, util, alturaGrade);

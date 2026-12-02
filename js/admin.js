@@ -1008,15 +1008,22 @@
   function clientePdfOrcamento(item) {
     var origem = item && item.cliente && typeof item.cliente === "object" ? item.cliente : {};
     var documento = item.documento || origem.documento || "";
+    var endereco = String(origem.endereco || item.endereco || "").trim();
+    var numero = String(origem.numero || item.numero || "").trim();
+    var bairro = String(origem.bairro || item.bairro || "").trim();
+    var cidade = String(origem.cidade || item.cidade || "").trim();
+    var uf = String(origem.uf || item.uf || "").trim().toUpperCase();
+    var cep = cepPedido(origem.cep || item.cep || "");
+    var temEndereco = !!(endereco || numero || bairro || cidade || uf || cep);
     return {
       nome: item.nome || origem.nome || "",
       documento: documentoVisivel(String(documento)) || String(documento || ""),
-      endereco: origem.endereco || item.endereco || "",
-      numero: origem.numero || item.numero || "",
-      bairro: origem.bairro || item.bairro || "",
-      cidade: origem.cidade || item.cidade || "",
-      uf: String(origem.uf || item.uf || "").toUpperCase(),
-      cep: cepPedido(origem.cep || item.cep || ""),
+      endereco: temEndereco ? endereco : "",
+      numero: temEndereco ? numero : "",
+      bairro: temEndereco ? bairro : "",
+      cidade: temEndereco ? cidade : "",
+      uf: temEndereco ? uf : "",
+      cep: temEndereco ? cep : "",
       celular: item.telefone || origem.celular || origem.telefone || "",
       email: origem.email || item.email || ""
     };
@@ -1258,7 +1265,7 @@
       "<td>" + escapar(dataVisivel(item.data)) + "</td>" +
       "<td>" + escapar(item.nome) + "</td>" +
       "<td>" + escapar(documentoVisivel(String(item.documento || ""))) + "</td>" +
-      "<td>" + escapar(item.telefone) + "</td>" +
+      "<td>" + escapar(item.telefone || "—") + "</td>" +
       '<td class="num">' + moedaPainel(item.total) + "</td>" +
       '<td class="meio">' + escapar(meioEnvio(item)) + "</td>" +
       '<td class="status">' +
@@ -1283,7 +1290,7 @@
         "<td>" + escapar(dataVisivel(item.data)) + "</td>" +
         "<td>" + escapar(item.nome) + "</td>" +
         "<td>" + escapar(documentoVisivel(String(item.documento || ""))) + "</td>" +
-        "<td>" + escapar(item.telefone) + "</td>" +
+        "<td>" + escapar(item.telefone || "—") + "</td>" +
         '<td class="num">' + moedaPainel(item.total) + "</td>" +
         '<td class="meio">' + escapar(meioEnvio(item)) + "</td>" +
         '<td class="status"><select class="gestor-status gestor-status-' + classeStatus(statusAtual(item)) + '" data-status data-id="' + id + '" data-anterior="' + escapar(statusAtual(item)) + '" aria-label="Status">' +

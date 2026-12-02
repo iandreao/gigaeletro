@@ -205,6 +205,10 @@
   var limparOrcamento = document.querySelector("[data-limpar-orcamento]");
   var status = document.querySelector("[data-cart-status]");
   var formCliente = document.querySelector("[data-cliente]");
+  var abaClienteAtiva = "dados";
+  var botoesAbaCliente = formCliente ? formCliente.querySelectorAll("[data-tab]") : [];
+  var paineisAbaCliente = formCliente ? formCliente.querySelectorAll("[data-tab-panel]") : [];
+  var badgeAbaEndereco = formCliente ? formCliente.querySelector("[data-tab-endereco-badge]") : null;
   var consultaCnpj = 0;
   var consultaCep = 0;
   var cepPedido = "";
@@ -378,7 +382,41 @@
     setRestrita(false);
   });
 
+  function enderecoTemDados() {
+    if (!formCliente) return false;
+    var rua = String((formCliente.elements.endereco && formCliente.elements.endereco.value) || "").trim();
+    var cep = apenasDigitos((formCliente.elements.cep && formCliente.elements.cep.value) || "");
+    return !!(rua || cep.length > 0);
+  }
+
+  function atualizarBadgeEndereco() {
+    if (!badgeAbaEndereco) return;
+    var preenchido = enderecoTemDados();
+    badgeAbaEndereco.textContent = preenchido ? "✓ Preenchido" : "Opcional";
+    badgeAbaEndereco.classList.toggle("is-preenchido", preenchido);
+  }
+
+  function ativarAbaCliente(aba) {
+    var alvo = aba === "endereco" ? "endereco" : "dados";
+    abaClienteAtiva = alvo;
+    Array.prototype.forEach.call(botoesAbaCliente, function (botao) {
+      var ativa = botao.getAttribute("data-tab") === alvo;
+      botao.classList.toggle("is-ativa", ativa);
+      botao.setAttribute("aria-selected", ativa ? "true" : "false");
+    });
+    Array.prototype.forEach.call(paineisAbaCliente, function (painel) {
+      var ativo = painel.getAttribute("data-tab-panel") === alvo;
+      painel.classList.toggle("hidden", !ativo);
+      painel.hidden = !ativo;
+    });
+  }
+
   if (formCliente) {
+    Array.prototype.forEach.call(botoesAbaCliente, function (botao) {
+      botao.addEventListener("click", function () {
+        ativarAbaCliente(botao.getAttribute("data-tab"));
+      });
+    });
     formCliente.addEventListener("input", function (event) {
       var alvo = event.target;
       if (alvo && alvo.name === "uf") {
@@ -386,8 +424,12 @@
         alvo.value = alvo.value.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase();
         if (alvo.setSelectionRange && posicao !== null) alvo.setSelectionRange(posicao, posicao);
       }
-      if (alvo && (alvo.name === "documento" || alvo.name === "cep" || alvo.name === "email" || alvo.name === "celular")) {
-        if (!valorInvalido(alvo)) limparAvisoCampo(alvo);
+      if (alvo && (alvo.name === "documento" || alvo.name === "cep" || alvo.name === "email" || alvo.name === "celular" || alvo.name === "nome")) {
+        if (alvo.name === "nome") {
+          if (String(alvo.value || "").trim()) limparAvisoCampo(alvo);
+        } else if (!valorInvalido(alvo)) {
+          limparAvisoCampo(alvo);
+        }
       }
       if (alvo && alvo.name === "celular") aplicarMascaraTelefone(alvo);
       if (alvo && alvo.name === "documento") {
@@ -397,8 +439,13 @@
       }
       if (alvo && alvo.name === "cep") {
         aplicarMascaraCep(alvo);
+        atualizarBadgeEndereco();
         var digitosCep = apenasDigitos(alvo.value);
-        if (digitosCep.length === 8) consultarCep(digitosCep);
+        if (digitosCep.length === 8) consultarCep(digitosCep, false);
+        else if (!digitosCep.length) limparAvisoCampo(alvo);
+      }
+      if (alvo && alvo.name === "endereco") {
+        atualizarBadgeEndereco();
       }
       liberarEnvio();
     });
@@ -418,20 +465,22 @@
       var campo = event.target;
       if (!campoMonitorado(campo) || !valorInvalido(campo)) return;
       var destino = event.relatedTarget;
-      if (destino && destino.closest && (destino.closest(".site-header") || destino.closest("[data-enviar], [data-enviar-email]") || destino.closest(".tipo-pessoa") || destino.closest("[data-historico]") || destino.closest("[data-editar-orcamento]") || destino.closest("[data-abrir-historico]"))) return;
+      if (destino && destino.closest && (destino.closest(".site-header") || destino.closest(".cliente-tabs") || destino.closest("[data-enviar], [data-enviar-email]") || destino.closest(".tipo-pessoa") || destino.closest("[data-historico]") || destino.closest("[data-editar-orcamento]") || destino.closest("[data-abrir-historico]"))) return;
       window.setTimeout(function () {
         if (valorInvalido(campo) && document.activeElement !== campo) campo.focus();
       }, 0);
     });
     atualizarRotuloDocumento();
+    atualizarBadgeEndereco();
+    ativarAbaCliente("dados");
   }
 
   document.addEventListener("mousedown", function (event) {
     var ativo = document.activeElement;
     if (!campoMonitorado(ativo) || !formCliente || !formCliente.contains(ativo) || !valorInvalido(ativo)) return;
     if (ativo === event.target || ativo.contains(event.target)) return;
-    /* O menu superior nunca fica preso a um campo inválido. */
-    if (event.target.closest && (event.target.closest(".site-header") || event.target.closest("[data-enviar], [data-enviar-email]") || event.target.closest(".tipo-pessoa") || event.target.closest("[data-historico]") || event.target.closest("[data-editar-orcamento]") || event.target.closest("[data-abrir-historico]"))) return;
+    /* O menu superior e as abas do cadastro nunca ficam presos a um campo inválido. */
+    if (event.target.closest && (event.target.closest(".site-header") || event.target.closest(".cliente-tabs") || event.target.closest("[data-enviar], [data-enviar-email]") || event.target.closest(".tipo-pessoa") || event.target.closest("[data-historico]") || event.target.closest("[data-editar-orcamento]") || event.target.closest("[data-abrir-historico]"))) return;
     event.preventDefault();
     mostrarDadoInvalido(ativo);
     ativo.focus();
@@ -440,7 +489,7 @@
   document.addEventListener("click", function (event) {
     var ativo = document.activeElement;
     if (!campoMonitorado(ativo) || !valorInvalido(ativo)) return;
-    if (event.target.closest && (event.target.closest(".site-header") || event.target.closest("[data-enviar], [data-enviar-email]") || event.target.closest(".tipo-pessoa") || event.target.closest("[data-historico]") || event.target.closest("[data-editar-orcamento]") || event.target.closest("[data-abrir-historico]"))) return;
+    if (event.target.closest && (event.target.closest(".site-header") || event.target.closest(".cliente-tabs") || event.target.closest("[data-enviar], [data-enviar-email]") || event.target.closest(".tipo-pessoa") || event.target.closest("[data-historico]") || event.target.closest("[data-editar-orcamento]") || event.target.closest("[data-abrir-historico]"))) return;
     if (ativo.contains(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1016,65 +1065,82 @@
     liberarEnvio();
   }
 
-  function campoIncompleto(campo) {
-    if (!campo) return false;
-    var valor = String(campo.value || "").trim();
-    if (!valor) return true;
-    if (campo.name === "documento") {
-      var digitos = apenasDigitos(valor);
-      return tipoPessoa() === "pj" ? !cnpjValido(digitos) : !cpfValido(digitos);
+  function focarCampoComErro(nome, mensagemAviso, mensagemCampo) {
+    ativarAbaCliente("dados");
+    var campo = formCliente && formCliente.elements[nome];
+    if (campo) {
+      campo.classList.add("is-invalido");
+      var aviso = avisoDoCampo(campo);
+      if (aviso) {
+        aviso.hidden = false;
+        aviso.textContent = mensagemCampo || "Dado Inválido";
+      }
+      try {
+        campo.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (erroScroll) { /* ignore */ }
+      try {
+        campo.focus({ preventScroll: true });
+      } catch (erroFoco) {
+        campo.focus();
+      }
     }
-    if (campo.name === "cep") return apenasDigitos(valor).length !== 8;
-    if (campo.name === "uf") return valor.length !== 2;
-    if (campo.name === "celular") return !telefoneValido(valor);
-    if (campo.name === "email") return !emailValido(valor);
-    return false;
+    if (mensagemAviso) mostrarAviso(mensagemAviso);
   }
 
-  function primeiroCampoIncompleto() {
-    if (!formCliente) return null;
-    var campos = formCliente.querySelectorAll("input[required]");
-    var i;
-    for (i = 0; i < campos.length; i += 1) {
-      if (campoIncompleto(campos[i])) return campos[i];
+  function validarClientePorCanal(cliente, canal) {
+    var pj = tipoPessoa() === "pj";
+    var digitosDoc = apenasDigitos(cliente.documento);
+    if (pj ? !cnpjValido(digitosDoc) : !cpfValido(digitosDoc)) {
+      var msgDoc = pj
+        ? "Informe um CNPJ válido para enviar o orçamento."
+        : "Informe um CPF válido para enviar o orçamento.";
+      focarCampoComErro("documento", msgDoc, pj ? "CNPJ inválido." : "CPF inválido.");
+      return msgDoc;
     }
-    return null;
+    limparAvisoCampo(formCliente && formCliente.elements.documento);
+
+    if (!String(cliente.nome || "").trim()) {
+      var msgNome = pj
+        ? "Informe a Razão Social para enviar o orçamento."
+        : "Informe seu Nome para enviar o orçamento.";
+      focarCampoComErro("nome", msgNome, "Campo obrigatório");
+      return msgNome;
+    }
+    limparAvisoCampo(formCliente && formCliente.elements.nome);
+
+    if (canal === "whatsapp") {
+      if (!telefoneValido(cliente.celular)) {
+        var msgWhats = "Informe um WhatsApp válido para enviar o orçamento.";
+        focarCampoComErro("celular", msgWhats, "WhatsApp inválido");
+        return msgWhats;
+      }
+      limparAvisoCampo(formCliente && formCliente.elements.celular);
+      limparAvisoCampo(formCliente && formCliente.elements.email);
+      return "";
+    }
+
+    if (canal === "email") {
+      if (!emailValido(cliente.email)) {
+        var msgEmail = "Informe um E-mail válido para enviar o orçamento.";
+        focarCampoComErro("email", msgEmail, "E-mail inválido");
+        return msgEmail;
+      }
+      limparAvisoCampo(formCliente && formCliente.elements.email);
+      limparAvisoCampo(formCliente && formCliente.elements.celular);
+      return "";
+    }
+
+    return "";
   }
 
   function enviarWhatsApp() {
     if (envioEmCurso || envioEmailEmCurso) return;
     if (bloquearReenvioSemAlteracao()) return;
-    /* A trava vem antes de tudo: clique duplo não grava o mesmo orçamento duas vezes. */
-    envioEmCurso = true;
-    cancelarSyncRascunhoPendente();
-    pausarSyncRascunho = true;
-    if (enviar) {
-      enviar.disabled = true;
-      enviar.textContent = "Processando...";
-    }
-    setCatalogo(false);
-    /* Enviar por WhatsApp só segue com o formulário amarelo completo e válido. */
-    var pendente = primeiroCampoIncompleto();
-    if (pendente || !formularioPreenchido()) {
-      pausarSyncRascunho = false;
-      soltarBotaoEnvio();
-      alert("Favor preencher os dados do cliente");
-      if (!pendente && formCliente) pendente = formCliente.querySelector("input[required]");
-      if (pendente) pendente.focus();
-      return;
-    }
-    if (honeypotPreenchido()) {
-      envioEmCurso = false;
-      limparDepoisDoEnvio();
-      return;
-    }
     setCatalogo(false);
     var quadroOrcamento = document.querySelector(".quote-side") || document.querySelector("#carrinho");
     var listaVozNaTela = !!(quadroOrcamento && String(quadroOrcamento.textContent || "").indexOf("[Lista de Itens via Comando de Voz Inclusa]") !== -1);
     if (!carrinhoValido() && !listaVozNaTela) {
-      pausarSyncRascunho = false;
       mostrarAviso("Adicione ao menos um produto ao orçamento.");
-      soltarBotaoEnvio();
       return;
     }
     if (avisoEnvio && (listaVozNaTela || String(avisoEnvio.textContent || "").indexOf("Adicione ao menos um produto") !== -1)) {
@@ -1084,12 +1150,21 @@
       if (String(avisoEnvio.textContent || "").indexOf("Adicione ao menos um produto") !== -1) avisoEnvio.textContent = "";
     }
     var cliente = lerCliente();
-    var erro = validarCliente(cliente);
+    var erro = validarClientePorCanal(cliente, "whatsapp");
     if (erro) {
-      pausarSyncRascunho = false;
-      mostrarAviso(erro);
-      soltarBotaoEnvio();
       return;
+    }
+    if (honeypotPreenchido()) {
+      limparDepoisDoEnvio();
+      return;
+    }
+    /* A trava vem antes da rede: clique duplo não grava o mesmo orçamento duas vezes. */
+    envioEmCurso = true;
+    cancelarSyncRascunhoPendente();
+    pausarSyncRascunho = true;
+    if (enviar) {
+      enviar.disabled = true;
+      enviar.textContent = "Processando...";
     }
     var subtotal = selecionados.reduce(function (soma, item) { return soma + item.preco * item.qtd; }, 0);
     var arquivo;
@@ -1105,6 +1180,7 @@
     dados.append("nome", cliente.nome);
     dados.append("tipo", tipoPessoa());
     dados.append("documento", cliente.documento);
+    dados.append("celular", cliente.celular);
     dados.append("email", cliente.email);
     dados.append("cep", cliente.cep);
     dados.append("arquivo", arquivo, "Pedido-de-Orcamento-Gigaeletro.pdf");
@@ -1172,32 +1248,12 @@
       mostrarAviso("Adicione ao menos um produto ao orçamento.");
       return;
     }
-    /* Neste envio o e-mail do formulário é o destinatário: ele é conferido antes dos demais campos. */
-    var campoEmail = formCliente && formCliente.elements.email;
-    var destino = String(campoEmail && campoEmail.value || "").trim();
-    if (!destino) {
-      mostrarAviso("Informe seu e-mail para receber o orçamento.");
-      if (campoEmail) campoEmail.focus();
-      return;
-    }
-    if (!emailValido(destino)) {
-      reterCampo("email");
-      mostrarAviso("E-mail inválido. Confira o endereço para receber o orçamento.");
-      return;
-    }
-    var pendente = primeiroCampoIncompleto();
-    if (pendente || !formularioPreenchido()) {
-      alert("Favor preencher os dados do cliente");
-      if (!pendente && formCliente) pendente = formCliente.querySelector("input[required]");
-      if (pendente) pendente.focus();
-      return;
-    }
     var cliente = lerCliente();
-    var erro = validarCliente(cliente);
+    var erro = validarClientePorCanal(cliente, "email");
     if (erro) {
-      mostrarAviso(erro);
       return;
     }
+    var destino = cliente.email;
     var subtotal = selecionados.reduce(function (soma, item) { return soma + item.preco * item.qtd; }, 0);
     var pdf;
     try {
@@ -1575,14 +1631,15 @@
   }
 
   function campoMonitorado(campo) {
-    return !!(campo && (campo.name === "documento" || campo.name === "cep" || campo.name === "email" || campo.name === "celular"));
+    /* Endereço/CEP é 100% opcional: nunca prende foco nem dispara erro vermelho automático. */
+    return !!(campo && (campo.name === "documento" || campo.name === "email" || campo.name === "celular"));
   }
 
   function valorInvalido(campo) {
     var valor = String(campo && campo.value || "").trim();
     if (!valor) return false;
     if (campo.name === "email") return !emailValido(valor);
-    if (campo.name === "cep") return apenasDigitos(valor).length !== 8;
+    if (campo.name === "cep") return false;
     if (campo.name === "celular") return !telefoneValido(valor);
     var digitos = apenasDigitos(valor);
     return tipoPessoa() === "pj" ? !cnpjValido(digitos) : !cpfValido(digitos);
@@ -1791,6 +1848,8 @@
     consultaCnpj += 1;
     consultaCep += 1;
     restaurandoCliente = false;
+    atualizarBadgeEndereco();
+    ativarAbaCliente("dados");
     liberarEnvio();
   }
 
@@ -1807,6 +1866,8 @@
     consultaCnpj += 1;
     consultaCep += 1;
     atualizarRotuloDocumento();
+    atualizarBadgeEndereco();
+    ativarAbaCliente("dados");
     if (avisoEnvio) avisoEnvio.hidden = true;
     liberarEnvio();
   }
@@ -1928,9 +1989,11 @@
     if (!formCliente) return;
     var rotulo = formCliente.querySelector("[data-doc-rotulo]");
     var campo = formCliente.elements.documento;
+    var campoNome = formCliente.elements.nome;
     var pj = tipoPessoa() === "pj";
     var rotuloNome = formCliente.querySelector("[data-nome-rotulo]");
     if (rotuloNome) rotuloNome.textContent = pj ? "Razão Social" : "Nome";
+    if (campoNome) campoNome.placeholder = pj ? "Razão Social" : "Nome completo";
     if (rotulo) rotulo.textContent = pj ? "CNPJ" : "CPF";
     if (!campo) return;
     campo.placeholder = pj ? "00.000.000/0000-00" : "000.000.000-00";
@@ -1946,13 +2009,12 @@
 
   function formularioPreenchido() {
     if (!formCliente) return false;
-    var nomes = ["nome", "documento", "celular", "email", "endereco", "numero", "bairro", "cidade", "uf", "cep"];
-    var i;
-    for (i = 0; i < nomes.length; i += 1) {
-      var campo = formCliente.elements[nomes[i]];
-      if (!campo || !String(campo.value || "").trim()) return false;
-    }
-    return true;
+    var doc = apenasDigitos((formCliente.elements.documento && formCliente.elements.documento.value) || "");
+    var docOk = tipoPessoa() === "pj" ? cnpjValido(doc) : cpfValido(doc);
+    var nomeOk = !!String((formCliente.elements.nome && formCliente.elements.nome.value) || "").trim();
+    var telOk = telefoneValido((formCliente.elements.celular && formCliente.elements.celular.value) || "");
+    var mailOk = emailValido((formCliente.elements.email && formCliente.elements.email.value) || "");
+    return docOk && nomeOk && (telOk || mailOk);
   }
 
   function itensVoz() {
@@ -2092,7 +2154,7 @@
   }
 
   function clienteCompleto() {
-    return formularioPreenchido() && !primeiroCampoIncompleto();
+    return formularioPreenchido();
   }
 
   function avisarClientePronto() {
@@ -2148,13 +2210,18 @@
       var cep = apenasDigitos(dados.cep);
       if (cep.length === 8) preencherSeVier("cep", formatarCep(cep));
       if (avisoEnvio) avisoEnvio.hidden = true;
+      atualizarBadgeEndereco();
       atualizarTotais();
       var endereco = formCliente.elements.endereco;
-      if (cep.length === 8 && endereco && !String(endereco.value || "").trim()) consultarCep(cep);
-      else focarAposConsulta();
+      if (cep.length === 8 && endereco && !String(endereco.value || "").trim()) {
+        consultarCep(cep, true);
+      } else if (enderecoTemDados()) {
+        ativarAbaCliente("endereco");
+        focarAposConsulta();
+      }
     }).catch(function () {
       if (ticket !== consultaCnpj) return;
-      mostrarAviso("Não consegui consultar o CNPJ. Preencha o endereço.");
+      mostrarAviso("Não consegui consultar o CNPJ. Você pode preencher manualmente.");
     });
   }
 
@@ -2185,8 +2252,8 @@
 
   function focarAposConsulta() {
     if (!formCliente) return;
-    var campo = formCliente.elements[tipoPessoa() === "pf" ? "nome" : "numero"];
-    if (campo) campo.focus();
+    var campo = formCliente.elements.numero;
+    if (campo && abaClienteAtiva === "endereco") campo.focus();
   }
 
   function aplicarEnderecoCep(dados) {
@@ -2196,7 +2263,7 @@
     preencherSeVier("uf", dados.uf || dados.state);
   }
 
-  function consultarCep(cep) {
+  function consultarCep(cep, origemCnpj) {
     if (!cep || cep === cepPedido) return;
     cepPedido = cep;
     var ticket = consultaCep + 1;
@@ -2219,18 +2286,27 @@
       if (ticket !== consultaCep || !formCliente || !dados) return;
       aplicarEnderecoCep(dados);
       preencherSeVier("cep", formatarCep(cep));
+      limparAvisoCampo(formCliente.elements.cep);
       if (avisoEnvio) avisoEnvio.hidden = true;
+      atualizarBadgeEndereco();
+      if (origemCnpj && enderecoTemDados()) ativarAbaCliente("endereco");
       atualizarTotais();
       focarAposConsulta();
     }).catch(function (falha) {
       if (ticket !== consultaCep) return;
       cepPedido = "";
       if (falha && falha.message === "cep-invalido") {
-        reterCampo("cep");
-        mostrarAviso("Dado Inválido");
+        var campoCep = formCliente && formCliente.elements.cep;
+        if (campoCep) {
+          var avisoCep = avisoDoCampo(campoCep);
+          if (avisoCep) {
+            avisoCep.hidden = false;
+            avisoCep.textContent = "CEP não encontrado";
+          }
+        }
         return;
       }
-      mostrarAviso("Não consegui consultar o CEP. Preencha o endereço.");
+      mostrarAviso("Não consegui consultar o CEP. Preencha o endereço se desejar.");
     });
   }
 
@@ -2444,6 +2520,7 @@
   }
 
   var PERGUNTAS_IDENTIDADE = [
+    { campo: "nome", titulo: "Confirme seu nome:" },
     { campo: "telefone", titulo: "Confirme seu telefone:" },
     { campo: "email", titulo: "Confirme seu e-mail:" }
   ];

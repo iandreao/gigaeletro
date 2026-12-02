@@ -1235,13 +1235,16 @@
   function formularioAmareloPronto() {
     var form = document.querySelector(".cliente-form") || document.querySelector("form");
     if (!form) return false;
-    var nomes = ["documento", "cep", "nome", "endereco", "numero", "bairro", "cidade", "uf", "celular", "email"];
-    var i;
-    for (i = 0; i < nomes.length; i += 1) {
-      var campo = form.elements[nomes[i]];
-      if (!campo || !String(campo.value || "").trim()) return false;
-    }
-    return true;
+    var doc = String((form.elements.documento && form.elements.documento.value) || "").replace(/\D/g, "");
+    var tipo = form.querySelector('input[name="tipo"]:checked');
+    var pj = tipo && tipo.value === "pj";
+    var docOk = pj ? doc.length === 14 : doc.length === 11;
+    var nomeOk = !!String((form.elements.nome && form.elements.nome.value) || "").trim();
+    var tel = String((form.elements.celular && form.elements.celular.value) || "").replace(/\D/g, "");
+    var telOk = (tel.length === 10 || tel.length === 11) && Number(tel.slice(0, 2)) >= 11;
+    var email = String((form.elements.email && form.elements.email.value) || "").trim();
+    var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    return docOk && nomeOk && (telOk || emailOk);
   }
 
   function gvValidarEForçarEnvio(adiado) {

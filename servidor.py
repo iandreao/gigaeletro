@@ -2866,8 +2866,8 @@ def cliente_orcamento_valido(campos):
         documento_ok = cpf_valido(documento)
     else:
         documento_ok = False
-    cep_ok = len(apenas_digitos(campos.get("cep") or "")) == 8
-    return documento_ok and email_valido(campos.get("email") or "") and cep_ok
+    nome_ok = bool(str(campos.get("nome") or "").strip())
+    return documento_ok and nome_ok
 
 
 def agora_painel():
@@ -3232,10 +3232,35 @@ def mascarar_email(valor):
     return (local[:2] if len(local) > 2 else local[:1]) + "***@" + dominio
 
 
+KBA_NOMES_FALSOS = (
+    "Ana", "Bruno", "Carlos", "Daniela", "Eduardo", "Fernanda",
+    "Gabriel", "Helena", "Igor", "Juliana", "Lucas", "Mariana",
+    "Nicolas", "Patricia", "Rafael", "Sabrina", "Thiago", "Vanessa",
+)
+KBA_SOBRENOMES_FALSOS = (
+    "Almeida", "Barbosa", "Cardoso", "Costa", "Dias", "Ferreira",
+    "Gomes", "Lima", "Martins", "Mendes", "Oliveira", "Pereira",
+    "Ribeiro", "Rocha", "Santos", "Silva", "Souza", "Teixeira",
+)
+
+
+def mascarar_nome(valor):
+    partes = [p for p in str(valor or "").strip().split() if p]
+    if not partes:
+        return ""
+    primeiro = partes[0]
+    p_vis = primeiro[:2] if len(primeiro) > 2 else primeiro[:1]
+    if len(partes) == 1:
+        return p_vis + "***"
+    ultimo = partes[-1]
+    u_vis = ultimo[:2] if len(ultimo) > 2 else ultimo[:1]
+    return "%s*** %s***" % (p_vis, u_vis)
+
+
 def dados_identidade(registros, documento=""):
-    """Telefone e e-mail mascarados só de orçamentos do CPF/CNPJ informado (já filtrados)."""
+    """Dados mascarados só de orçamentos do CPF/CNPJ informado (ignora campos vazios)."""
     documento = apenas_digitos(documento)
-    telefone = email = ""
+    telefone = email = nome = ""
     for registro in registros:
         if documento and documento_do_orcamento(registro) != documento:
             continue
@@ -3244,14 +3269,29 @@ def dados_identidade(registros, documento=""):
             telefone = mascarar_telefone(registro.get("telefone") or cliente.get("celular"))
         if not email:
             email = mascarar_email(cliente.get("email") or registro.get("email"))
+        if not nome:
+            nome = mascarar_nome(registro.get("nome") or cliente.get("nome"))
         if telefone and email:
             break
-    return {"telefone": telefone, "email": email}
+    resultado = {}
+    if telefone:
+        resultado["telefone"] = telefone
+    if email:
+        resultado["email"] = email
+    if not resultado and nome:
+        resultado["nome"] = nome
+    return resultado
 
 
 def opcao_falsa(real, campo, sorteio):
     if campo == "telefone":
         return real[:-4] + "%04d" % sorteio.randrange(10000)
+    if campo == "nome":
+        p = sorteio.choice(KBA_NOMES_FALSOS)
+        if " " in real:
+            u = sorteio.choice(KBA_SOBRENOMES_FALSOS)
+            return "%s*** %s***" % (p[:2], u[:2])
+        return "%s***" % p[:2]
     visivel, _, dominio = real.partition("***@")
     return sorteio.choice(KBA_PREFIXOS_EMAIL)[:len(visivel)] + "***@" + dominio
 
@@ -3514,18 +3554,37 @@ def registrar_intencoes(corpo):
     return registro
 
 
-def pedido_painel_valido(corpo):
+def email_do_corpo_painel(corpo):
+    if not isinstance(corpo, dict):
+        return ""
+    cliente = corpo.get("cliente") if isinstance(corpo.get("cliente"), dict) else {}
+    return str(cliente.get("email") or corpo.get("email") or "").strip()
+
+
+def contato_painel_valido(corpo, meio_envio=None):
+    telefone = apenas_digitos(corpo.get("telefone") or "")
+    tel_ok = telefone_painel_valido(telefone)
+    mail_ok = email_valido(email_do_corpo_painel(corpo))
+    canal = str(meio_envio or corpo.get("meio_envio") or "").strip()
+    if canal == "E-mail":
+        return mail_ok
+    if canal in ("WhatsApp", "Comando de Voz"):
+        return tel_ok
+    return tel_ok or mail_ok
+
+
+def pedido_painel_valido(corpo, meio_envio=None):
     if not isinstance(corpo, dict) or not str(corpo.get("nome") or "").strip():
         return False
     documento = apenas_digitos(corpo.get("documento") or "")
     return (
         (cpf_valido(documento) or cnpj_valido(documento))
-        and telefone_painel_valido(apenas_digitos(corpo.get("telefone") or ""))
+        and contato_painel_valido(corpo, meio_envio)
         and bool(normalizar_itens_painel(corpo.get("itens")))
     )
 
 
-def motivo_pedido_invalido(corpo):
+def motivo_pedido_invalido(corpo, meio_envio=None):
     """Só o nome do campo recusado: o log não guarda dados do cliente."""
     if not isinstance(corpo, dict):
         return "formato"
@@ -3534,8 +3593,9 @@ def motivo_pedido_invalido(corpo):
         return "nome"
     if not (cpf_valido(documento) or cnpj_valido(documento)):
         return "documento"
-    if not telefone_painel_valido(apenas_digitos(corpo.get("telefone") or "")):
-        return "telefone"
+    if not contato_painel_valido(corpo, meio_envio):
+        canal = str(meio_envio or corpo.get("meio_envio") or "").strip()
+        return "email" if canal == "E-mail" else "telefone"
     return "itens"
 
 
@@ -3768,8 +3828,9 @@ def incluir_orcamento_painel(corpo, meio_envio):
     nome = str(corpo.get("nome") or "").strip()[:120]
     documento = apenas_digitos(corpo.get("documento") or "")
     telefone = apenas_digitos(corpo.get("telefone") or "")
-    if not nome or not (cpf_valido(documento) or cnpj_valido(documento)) or not telefone_painel_valido(telefone):
+    if not nome or not (cpf_valido(documento) or cnpj_valido(documento)) or not contato_painel_valido(corpo, meio_envio):
         return None
+    telefone_limpo = telefone if telefone_painel_valido(telefone) else ""
     itens = normalizar_itens_painel(corpo.get("itens"))
     if not itens:
         return None
@@ -3783,11 +3844,11 @@ def incluir_orcamento_painel(corpo, meio_envio):
         "data": agora_painel().isoformat(timespec="seconds"),
         "nome": nome,
         "documento": documento,
-        "telefone": formatar_telefone(telefone),
+        "telefone": formatar_telefone(telefone_limpo),
         "itens": itens,
         "total": round(sum(item["valor"] for item in itens), 2),
         "pdfId": pdf_id,
-        "cliente": cliente_do_painel(corpo, nome, documento, telefone),
+        "cliente": cliente_do_painel(corpo, nome, documento, telefone_limpo),
         "status": status_atendimento_padrao(),
         "vendedor": "",
         "meio_envio": meio_envio,
@@ -4738,8 +4799,13 @@ def responder_enviar_orcamento_email(saida):
         print("email: pedido sem os dados do painel (script desatualizado no navegador)", file=sys.stderr, flush=True)
         escrever_json(saida, {"ok": False, "erro": "Esta página está desatualizada. Recarregue a página (F5) e envie novamente."}, 409)
         return
-    if not pedido_painel_valido(pedido):
-        print("email: dados do painel recusados (%s)" % motivo_pedido_invalido(pedido), file=sys.stderr, flush=True)
+    if isinstance(pedido, dict) and not email_do_corpo_painel(pedido):
+        pedido = dict(pedido)
+        cliente_p = dict(pedido.get("cliente")) if isinstance(pedido.get("cliente"), dict) else {}
+        cliente_p["email"] = destino
+        pedido["cliente"] = cliente_p
+    if not pedido_painel_valido(pedido, "E-mail"):
+        print("email: dados do painel recusados (%s)" % motivo_pedido_invalido(pedido, "E-mail"), file=sys.stderr, flush=True)
         escrever_json(saida, {"ok": False, "erro": "Dado Inválido"}, 400)
         return
     if envio_email_bloqueado(ip_do_cliente(saida)):

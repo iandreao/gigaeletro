@@ -1,12 +1,12 @@
 /* Service Worker GigaEletro — Stale-While-Revalidate para assets estáticos. */
-var CACHE_ESTATICO = "gigaeletro-static-v2026-11-30";
+var CACHE_ESTATICO = "gigaeletro-static-v2026-12-02-1";
 var PRECACHE = [
   "/",
   "/index.html",
   "/manifest.json",
   "/assets/logo-gigaeletro.jpg?v=3",
   "/assets/loja-gigaeletro.jpg",
-  "/css/site.css?v=133",
+  "/css/site.css?v=134",
   "/css/gigavoz.css?v=1.0.98"
 ];
 
