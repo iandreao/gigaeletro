@@ -2176,15 +2176,16 @@ body.gestor .admin-page {
     overflow-y: auto;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   body.home {
     --fecho-mobile: 0px;
-    height: 100dvh;
-    max-height: 100dvh;
-    min-height: 0;
+    height: auto;
+    min-height: 100dvh;
+    max-height: none;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: 0;
   }
@@ -2203,7 +2204,7 @@ body.gestor .admin-page {
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
-    overflow: hidden;
+    overflow: visible;
     display: flex;
     flex-direction: column;
   }
@@ -2213,18 +2214,22 @@ body.gestor .admin-page {
     gap: 6px;
   }
   body.home .hero-par {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
-    overflow: hidden;
+    height: auto;
+    max-height: none;
+    overflow: visible;
     display: flex;
     flex-direction: column;
   }
   body.home .hero-centro,
   body.home .hero-acao,
   body.home .hero-acao > div {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
-    overflow: hidden;
+    height: auto;
+    max-height: none;
+    overflow: visible;
     display: flex;
     flex-direction: column;
   }
@@ -2236,7 +2241,7 @@ body.gestor .admin-page {
     flex: none;
     display: block;
     visibility: visible;
-    margin-top: 4px !important;
+    margin-top: 12px !important;
     margin-bottom: 4px !important;
   }
   body.home .hero-copy,
@@ -2244,23 +2249,49 @@ body.gestor .admin-page {
     display: none !important;
   }
   body.home .hero-acao .cliente-form {
-    flex: 1 1 0%;
+    flex: 0 0 auto;
     min-height: 0;
-    height: auto;
-    overflow-x: hidden;
-    overflow-y: auto;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body.home .cliente-form .form-contato {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 0.4rem 0.5rem;
+    width: 100%;
+  }
+  body.home .cliente-form .form-contato > label {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  body.home .cliente-form .form-contato > label > span {
+    display: block;
+    line-height: 1.2;
+  }
+  body.home .cliente-form .form-contato .campo-dica {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.6rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* Boas-vindas: formulário acompanha a altura do quadro (JS). Voz: mantém área útil. */
   body.home:has(> .gv-backdrop) .hero-acao .cliente-form {
     flex: 0 0 auto;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
   body.home:has(> .gv-recorder-container:not([hidden])) .hero-acao .cliente-form {
-    flex: 1 1 0%;
-    max-height: min(50dvh, 400px);
+    flex: 0 0 auto;
+    max-height: none !important;
   }
   body.home .hero-acao .cliente-form .form-linha.form-tipo {
-    margin-bottom: 10px !important;
+    margin-bottom: 8px !important;
   }
   body.home .hero-acao [data-abrir-catalogo] {
     position: relative;
@@ -2325,9 +2356,9 @@ body.gestor .admin-page {
   }
   body.home .quote-side > ul.cart-list {
     display: block !important;
-    height: 200px !important;
+    height: 145px !important;
     min-height: 0 !important;
-    max-height: 200px !important;
+    max-height: 145px !important;
     flex: none !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
@@ -2338,9 +2369,9 @@ body.gestor .admin-page {
   body.home .quote-side > .empty:not([hidden]) {
     box-sizing: border-box;
     flex: none !important;
-    height: 200px !important;
-    min-height: 200px !important;
-    max-height: 200px !important;
+    height: 145px !important;
+    min-height: 145px !important;
+    max-height: 145px !important;
     margin: 0;
     overflow: auto;
   }
