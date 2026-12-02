@@ -1898,6 +1898,7 @@ body { padding-bottom: 0; }
 .form-local { grid-template-columns: minmax(0, 50fr) minmax(0, 45fr) minmax(2.15rem, 5fr); }
 .form-contato { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
 .cliente-form label {
+  position: relative;
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -1905,6 +1906,40 @@ body { padding-bottom: 0; }
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.01em;
+}
+.campo-balao-erro {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 36px));
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #DC2626;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+.campo-balao-erro::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  border: 6px solid transparent;
+  border-top-color: #DC2626;
+}
+.campo-balao-erro.campo-balao-direita {
+  left: auto;
+  right: 0;
+}
+.campo-balao-erro.campo-balao-direita::after {
+  left: auto;
+  right: 16px;
 }
 .cliente-form input {
   width: 100%;
