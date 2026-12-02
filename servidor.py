@@ -2213,6 +2213,189 @@ def caminho_api(saida):
     return (saida.path or "").split("?", 1)[0].rstrip("/") or "/"
 
 
+REDIS_CHAVE_MANUTENCAO = "gigaeletro:manutencao"
+REDIS_CHAVE_MANUTENCAO_META = "gigaeletro:manutencao:meta"
+
+
+def caminho_manutencao():
+    if em_vercel():
+        return diretorio_gravavel() / "manutencao.json"
+    return ROOT / "data" / "manutencao.json"
+
+
+def ler_estado_manutencao():
+    """Lê estado do Modo Manutenção do Redis (produção) ou data/manutencao.json (local)."""
+    estado = {"ativo": False, "atualizadoEm": "", "operador": ""}
+    if endereco_redis():
+        try:
+            bruto, meta = redis_pipeline([
+                ["GET", REDIS_CHAVE_MANUTENCAO],
+                ["GET", REDIS_CHAVE_MANUTENCAO_META],
+            ])
+            estado["ativo"] = str(bruto or "").strip() == "1"
+            if meta:
+                dados_meta = json.loads(meta) if isinstance(meta, str) else {}
+                if isinstance(dados_meta, dict):
+                    estado["atualizadoEm"] = str(dados_meta.get("atualizadoEm") or "")
+                    estado["operador"] = str(dados_meta.get("operador") or "")
+            return estado
+        except Exception as erro:
+            print("manutencao: falha ao ler Redis (%s)" % erro, file=sys.stderr, flush=True)
+            return estado
+    arquivo = caminho_manutencao()
+    if arquivo.exists():
+        try:
+            dados = json.loads(arquivo.read_text(encoding="utf-8"))
+            if isinstance(dados, dict):
+                estado["ativo"] = bool(dados.get("ativo"))
+                estado["atualizadoEm"] = str(dados.get("atualizadoEm") or "")
+                estado["operador"] = str(dados.get("operador") or "")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return estado
+
+
+def gravar_estado_manutencao(ativo, operador=""):
+    """Persiste Modo Manutenção no Redis (gigaeletro:manutencao) ou data/manutencao.json."""
+    registro = {
+        "ativo": bool(ativo),
+        "atualizadoEm": agora_painel().isoformat(timespec="seconds"),
+        "operador": str(operador or EQUIPE_ADMIN).strip()[:80] or EQUIPE_ADMIN,
+    }
+    if endereco_redis():
+        redis_pipeline([
+            ["SET", REDIS_CHAVE_MANUTENCAO, "1" if registro["ativo"] else "0"],
+            ["SET", REDIS_CHAVE_MANUTENCAO_META, json.dumps(registro, ensure_ascii=False)],
+        ])
+        return registro
+    destino = caminho_manutencao()
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    temporario = destino.with_suffix(".json.tmp")
+    temporario.write_text(json.dumps(registro, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(temporario, destino)
+    return registro
+
+
+def responder_manutencao_status(saida):
+    estado = ler_estado_manutencao()
+    escrever_json(
+        saida,
+        {
+            "ok": True,
+            "ativo": bool(estado.get("ativo")),
+            "atualizadoEm": str(estado.get("atualizadoEm") or ""),
+            "operador": str(estado.get("operador") or ""),
+        },
+        extra=[
+            ("Cache-Control", "no-store, no-cache, must-revalidate"),
+            ("Pragma", "no-cache"),
+        ],
+    )
+
+
+def responder_manutencao_toggle(saida):
+    cookie = cookie_de(saida.headers.get("Cookie"))
+    if not token_valido(cookie):
+        escrever_json(saida, {"ok": False, "erro": "Acesso restrito."}, 401)
+        return
+    if not sessao_eh_master(cookie):
+        escrever_json(saida, {
+            "ok": False,
+            "erro": "Apenas o Administrador com Senha Master pode alterar o Modo Manutenção.",
+        }, 403)
+        return
+    if not senha_master():
+        escrever_json(saida, {
+            "ok": False,
+            "erro": "Senha Master não configurada no servidor.",
+        }, 503)
+        return
+    corpo = ler_corpo(saida)
+    if corpo is None:
+        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+        return
+    try:
+        dados = json.loads((corpo or b"").decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+        return
+    if not isinstance(dados, dict):
+        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+        return
+    master_informada = (
+        dados.get("senhaMaster")
+        or dados.get("senha_master")
+        or dados.get("masterPassword")
+        or ""
+    )
+    if not senha_master_confere(master_informada):
+        escrever_json(saida, {"ok": False, "erro": "Senha Master do Gestor inválida"}, 403)
+        return
+    if "ativo" not in dados:
+        escrever_json(saida, {"ok": False, "erro": "Informe o estado desejado (ativo)."}, 400)
+        return
+    novo_ativo = bool(dados.get("ativo"))
+    operador = str(dados.get("operador") or EQUIPE_ADMIN).strip()[:80] or EQUIPE_ADMIN
+    try:
+        registro = gravar_estado_manutencao(novo_ativo, operador)
+    except Exception as erro:
+        print("manutencao: falha ao gravar (%s)" % erro, file=sys.stderr, flush=True)
+        escrever_json(saida, {"ok": False, "erro": "Não foi possível salvar o estado de manutenção."}, 500)
+        return
+    try:
+        acao_log = "Ativou Modo Manutenção" if novo_ativo else "Desativou Modo Manutenção"
+        gravar_log_equipe(
+            operador,
+            acao_log,
+            dispositivo_equipe(dados.get("dispositivo"), saida.headers.get("User-Agent") or ""),
+        )
+    except Exception as erro:
+        print("manutencao: falha ao gravar log (%s)" % erro, file=sys.stderr, flush=True)
+    escrever_json(
+        saida,
+        {
+            "ok": True,
+            "ativo": bool(registro.get("ativo")),
+            "atualizadoEm": str(registro.get("atualizadoEm") or ""),
+            "operador": str(registro.get("operador") or ""),
+        },
+        extra=[("Cache-Control", "no-store, no-cache, must-revalidate")],
+    )
+
+
+def responder_pagina_inicial(saida):
+    """Entrega index.html normalmente ou manutencao.html com HTTP 503 quando em manutenção."""
+    estado = ler_estado_manutencao()
+    cookie = cookie_de(saida.headers.get("Cookie"))
+    bypass_master = sessao_eh_master(cookie)
+    em_manutencao = bool(estado.get("ativo")) and not bypass_master
+    arquivo = (ROOT / "manutencao.html") if em_manutencao else (ROOT / "index.html")
+    try:
+        conteudo = arquivo.read_bytes()
+    except OSError:
+        if em_manutencao:
+            conteudo = (
+                "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'>"
+                "<title>Site em Manutenção | GigaEletro</title></head>"
+                "<body><h1>Estamos realizando uma melhoria rápida no site</h1>"
+                "<p>Voltaremos em alguns instantes. WhatsApp: (27) 99823-5652.</p>"
+                "<p><a href='/admin.html'>Área Restrita</a></p></body></html>"
+            ).encode("utf-8")
+        else:
+            saida.send_error(404)
+            return
+    saida.send_response(503 if em_manutencao else 200)
+    saida.send_header("Content-Type", "text/html; charset=utf-8")
+    saida.send_header("Content-Length", str(len(conteudo)))
+    saida.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+    saida.send_header("Pragma", "no-cache")
+    saida.send_header("Expires", "0")
+    if em_manutencao:
+        saida.send_header("Retry-After", "300")
+    saida.end_headers()
+    saida.wfile.write(conteudo)
+
+
 def responder_sessao(saida):
     info = interpretar_token(cookie_de(saida.headers.get("Cookie")))
     if not info or not info.get("ok"):
@@ -5492,6 +5675,9 @@ class Handler(SimpleHTTPRequestHandler):
         if caminho == "/api/sessao":
             responder_sessao(self)
             return
+        if caminho == "/api/manutencao/status":
+            responder_manutencao_status(self)
+            return
         if caminho == "/api/auditoria" or caminho.startswith("/api/equipe/"):
             if caminho.startswith("/api/equipe/"):
                 responder_equipe_get(self)
@@ -5520,6 +5706,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if caminho == "/admin-estoque":
             self.path = "/admin.html"
+        elif caminho in ("/", "/index.html"):
+            responder_pagina_inicial(self)
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -5544,6 +5733,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if caminho == "/api/enviar-orcamento-email":
             responder_enviar_orcamento_email(self)
+            return
+        if caminho == "/api/manutencao/toggle":
+            responder_manutencao_toggle(self)
             return
         if caminho.startswith("/api/equipe/"):
             responder_equipe_post(self)

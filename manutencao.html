@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Site em Manutenção | GigaEletro</title>
+  <link rel="icon" href="/assets/logo-gigaeletro.jpg?v=3" type="image/jpeg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: "Manrope", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #fefce8 0%, #ffffff 65%);
+      color: #111827;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 1.5rem 1rem;
+    }
+    .manut-card {
+      width: min(560px, 100%);
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.12);
+      border-top: 6px solid #FFD400;
+      border-radius: 1rem;
+      padding: 2rem 1.75rem 1.5rem;
+      box-shadow: 0 18px 40px rgba(17, 24, 39, 0.08);
+      text-align: center;
+    }
+    .manut-logo {
+      display: inline-block;
+      margin: 0 auto 1.2rem;
+    }
+    .manut-logo img {
+      display: block;
+      height: 62px;
+      width: auto;
+      max-width: 100%;
+      border-radius: 0.45rem;
+    }
+    .manut-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0 0 0.85rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      background: #fef9c3;
+      border: 1px solid #facc15;
+      color: #854d0e;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .manut-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #d97706;
+    }
+    h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      font-weight: 800;
+      line-height: 1.22;
+      color: #111827;
+    }
+    .manut-sub {
+      margin: 0 auto 1.5rem;
+      max-width: 44ch;
+      font-size: 0.96rem;
+      font-weight: 500;
+      line-height: 1.5;
+      color: #4b5563;
+    }
+    .manut-whats {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      width: 100%;
+      max-width: 340px;
+      min-height: 48px;
+      padding: 0.75rem 1.25rem;
+      border-radius: 0.75rem;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 800;
+      text-decoration: none;
+      box-shadow: 0 8px 18px rgba(22, 163, 74, 0.25);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .manut-whats:hover,
+    .manut-whats:focus-visible {
+      background: #15803d;
+      transform: translateY(-1px);
+    }
+    .manut-canais {
+      margin: 1.35rem 0 0;
+      padding: 1rem 1rem 0;
+      border-top: 1px solid rgba(17, 24, 39, 0.1);
+      display: grid;
+      gap: 0.4rem;
+      font-size: 0.9rem;
+      color: #374151;
+    }
+    .manut-canais p {
+      margin: 0;
+      line-height: 1.45;
+    }
+    .manut-canais a {
+      color: #111827;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .manut-canais a:hover { text-decoration: underline; }
+    .manut-end {
+      font-size: 0.82rem;
+      color: #6b7280;
+    }
+    .manut-rodape {
+      margin-top: 1.25rem;
+      font-size: 0.78rem;
+      color: #6b7280;
+    }
+    .manut-rodape a {
+      color: #6b7280;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .manut-rodape a:hover {
+      color: #111827;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="manut-card" role="main">
+    <div class="manut-logo">
+      <img src="/assets/logo-gigaeletro.jpg?v=3" width="366" height="184" alt="GigaEletro Material Elétrico">
+    </div>
+    <p class="manut-badge"><span class="manut-dot" aria-hidden="true"></span> Manutenção programada</p>
+    <h1>Estamos realizando uma melhoria rápida no site</h1>
+    <p class="manut-sub">Voltaremos em alguns instantes. Enquanto isso, nossa equipe segue atendendo normalmente pelos canais abaixo:</p>
+    <a class="manut-whats" href="https://wa.me/5527998235652" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.34.14 11.91c0 2.1.55 4.15 1.59 5.95L0 24l6.31-1.66a11.9 11.9 0 0 0 5.75 1.46h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.47-8.41zm-8.46 18.3h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.89 9.89 0 0 1-1.52-5.24c0-5.46 4.45-9.91 9.92-9.91 2.65 0 5.14 1.03 7.01 2.91a9.84 9.84 0 0 1 2.9 7.01c0 5.47-4.45 9.86-9.91 9.86zm5.44-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/>
+      </svg>
+      <span>WhatsApp: (27) 99823-5652</span>
+    </a>
+    <div class="manut-canais">
+      <p>Telefones: <a href="tel:+552835462723">(28) 3546-2723</a> / <a href="tel:+552835461139">(28) 3546-1139</a></p>
+      <p class="manut-end">Avenida Domingos Perim, 720 – Vila da Mata – Venda Nova do Imigrante – ES</p>
+    </div>
+  </main>
+  <footer class="manut-rodape">
+    <a href="/admin.html">Área Restrita</a>
+  </footer>
+</body>
+</html>

@@ -1,8 +1,6 @@
-/* Service Worker GigaEletro — Stale-While-Revalidate para assets estáticos. */
-var CACHE_ESTATICO = "gigaeletro-static-v2026-12-02-4";
+/* Service Worker GigaEletro — Network-First para navegação (respeita 503 Manutenção) e SWR para assets. */
+var CACHE_ESTATICO = "gigaeletro-static-v2026-12-02-5";
 var PRECACHE = [
-  "/",
-  "/index.html",
   "/manifest.json",
   "/assets/logo-gigaeletro.jpg?v=3",
   "/assets/loja-gigaeletro.jpg",
@@ -35,9 +33,15 @@ self.addEventListener("activate", function (evento) {
   );
 });
 
+function ehNavegacaoPrincipal(pedido, url) {
+  var caminho = url.pathname || "";
+  if (pedido.mode === "navigate") return true;
+  return caminho === "/" || caminho === "/index.html";
+}
+
 function ehAssetEstatico(url) {
   var caminho = url.pathname || "";
-  if (caminho === "/" || caminho === "/index.html" || caminho === "/manifest.json") return true;
+  if (caminho === "/manifest.json") return true;
   if (caminho.indexOf("/css/") === 0) return true;
   if (caminho.indexOf("/js/") === 0) return true;
   if (caminho.indexOf("/assets/") === 0) return true;
@@ -58,9 +62,34 @@ self.addEventListener("fetch", function (evento) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf("/api/") === 0) return;
 
+  // Navegação principal (/, /index.html): Network-First e nunca serve cache sobre HTTP 503 (Manutenção).
+  if (ehNavegacaoPrincipal(pedido, url)) {
+    evento.respondWith(
+      fetch(pedido, { cache: "no-store" }).then(function (resposta) {
+        if (resposta && resposta.status === 503) {
+          return resposta;
+        }
+        if (resposta && resposta.ok) {
+          var copia = resposta.clone();
+          caches.open(CACHE_ESTATICO).then(function (cache) {
+            cache.put(pedido, copia);
+          }).catch(function () {});
+        }
+        return resposta;
+      }).catch(function () {
+        return caches.open(CACHE_ESTATICO).then(function (cache) {
+          return cache.match(pedido);
+        }).then(function (cached) {
+          return cached || Response.error();
+        });
+      })
+    );
+    return;
+  }
+
   if (!ehAssetEstatico(url)) return;
 
-  // Stale-While-Revalidate: responde do cache na hora e atualiza em background.
+  // Stale-While-Revalidate para assets estáticos (CSS, JS, imagens, catálogo).
   evento.respondWith(
     caches.open(CACHE_ESTATICO).then(function (cache) {
       return cache.match(pedido).then(function (cached) {

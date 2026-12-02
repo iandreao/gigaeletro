@@ -65,7 +65,7 @@
     {
       "src": "api/auditoria.py",
       "use": "@vercel/python",
-      "config": { "includeFiles": ["servidor.py"] }
+      "config": { "includeFiles": ["servidor.py", "index.html", "manutencao.html"] }
     },
     {
       "src": "api/admin/metricas-acesso.py",
@@ -120,6 +120,8 @@
     { "src": "/api/equipe/funcionarios", "dest": "/api/auditoria.py?equipe=funcionarios" },
     { "src": "/api/equipe/log", "dest": "/api/auditoria.py?equipe=log" },
     { "src": "/api/equipe/resumo", "dest": "/api/auditoria.py?equipe=resumo" },
+    { "src": "/api/manutencao/status", "dest": "/api/auditoria.py?manutencao=status" },
+    { "src": "/api/manutencao/toggle", "dest": "/api/auditoria.py?manutencao=toggle" },
     { "src": "/api/orcamentos", "dest": "/api/orcamentos.py" },
     { "src": "/api/catalogo/status-sync", "dest": "/api/catalogo.py?acao=status-sync" },
     { "src": "/api/catalogo/upload-manual", "dest": "/api/catalogo.py?acao=upload-manual" },
@@ -138,6 +140,8 @@
       "headers": { "Location": "https://gigaeletro.com.br/$1" }
     },
     { "src": "/admin-estoque", "dest": "/admin.html" },
+    { "src": "^/$", "dest": "/api/auditoria.py?manutencao=pagina" },
+    { "src": "^/index\\.html$", "dest": "/api/auditoria.py?manutencao=pagina" },
     { "handle": "filesystem" }
   ]
 }

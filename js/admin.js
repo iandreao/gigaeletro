@@ -121,11 +121,13 @@
       operadorEl.hidden = true;
       operadorEl.textContent = "";
       atualizarBotaoLimparPeriodoEquipe();
+      if (typeof atualizarCardManutencaoVisibilidade === "function") atualizarCardManutencaoVisibilidade();
       return;
     }
     operadorEl.hidden = false;
     operadorEl.innerHTML = "Operador: <strong>" + escapar(nome) + '</strong> | <button type="button" data-trocar-operador>Trocar</button>';
     atualizarBotaoLimparPeriodoEquipe();
+    if (typeof atualizarCardManutencaoVisibilidade === "function") atualizarCardManutencaoVisibilidade();
   }
 
   function registrarAcaoEquipe(acao) {
@@ -212,7 +214,7 @@
 
   function ocultarModaisPainel() {
     if (typeof liberarPdfDetalhe === "function") liberarPdfDetalhe();
-    document.querySelectorAll("[data-detalhe], .overlay[data-fechar-detalhe], [data-equipe-acoes-modal], .equipe-acoes-overlay, [data-equipe-acoes-tooltip], [data-equipe-limpar-modal], .equipe-limpar-overlay").forEach(function (el) {
+    document.querySelectorAll("[data-detalhe], .overlay[data-fechar-detalhe], [data-equipe-acoes-modal], .equipe-acoes-overlay, [data-equipe-acoes-tooltip], [data-equipe-limpar-modal], .equipe-limpar-overlay, [data-manutencao-modal], .manutencao-overlay").forEach(function (el) {
       el.hidden = true;
       el.style.removeProperty("display");
     });
@@ -228,6 +230,13 @@
     if (erroLimpar) {
       erroLimpar.hidden = true;
       erroLimpar.textContent = "";
+    }
+    var senhaManut = document.querySelector("[data-manutencao-modal-senha]");
+    if (senhaManut) senhaManut.value = "";
+    var erroManut = document.querySelector("[data-manutencao-modal-erro]");
+    if (erroManut) {
+      erroManut.hidden = true;
+      erroManut.textContent = "";
     }
   }
 
@@ -742,6 +751,7 @@
     exibirOperador();
     if (formSenha) formSenha.hidden = true;
     document.querySelectorAll("[data-area-restrita]").forEach(function (area) { area.hidden = false; });
+    if (typeof carregarStatusManutencao === "function" && ehSessaoMaster()) carregarStatusManutencao();
     mostrarAba("orcamentos", true);
     limparAuditoria();
     preencherDataHoje();
@@ -2754,4 +2764,202 @@
       aoEscolher((campo.files && campo.files[0]) || null);
     });
   }
+
+  /* ===== Status do Site (Modo Manutenção) — exclusivo para Administrador Master ===== */
+  var cardManutencao = document.querySelector("[data-manutencao-card]");
+  var barraManutencao = document.querySelector("[data-manutencao-barra]");
+  var textoManutencao = document.querySelector("[data-manutencao-texto]");
+  var metaManutencao = document.querySelector("[data-manutencao-meta]");
+  var linkPreviewManutencao = document.querySelector("[data-manutencao-preview]");
+  var botaoToggleManutencao = document.querySelector("[data-manutencao-toggle-btn]");
+  var modalManutencao = document.querySelector("[data-manutencao-modal]");
+  var overlayManutencao = document.querySelector(".manutencao-overlay");
+  var tituloModalManutencao = document.querySelector("[data-manutencao-modal-titulo]");
+  var avisoModalManutencao = document.querySelector("[data-manutencao-modal-aviso]");
+  var senhaModalManutencao = document.querySelector("[data-manutencao-modal-senha]");
+  var erroModalManutencao = document.querySelector("[data-manutencao-modal-erro]");
+  var confirmarModalManutencao = document.querySelector("[data-manutencao-modal-confirmar]");
+  var manutencaoAtiva = false;
+  var manutencaoAlvo = false;
+
+  function formatarDataManutencao(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear() + " às " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function atualizarCardManutencaoVisibilidade() {
+    if (!cardManutencao) return;
+    var master = ehSessaoMaster();
+    cardManutencao.hidden = !master;
+  }
+
+  function renderizarEstadoManutencao(dados) {
+    manutencaoAtiva = !!(dados && dados.ativo);
+    if (barraManutencao) {
+      barraManutencao.classList.toggle("is-manutencao", manutencaoAtiva);
+      barraManutencao.classList.toggle("is-online", !manutencaoAtiva);
+    }
+    if (textoManutencao) {
+      textoManutencao.textContent = manutencaoAtiva
+        ? "SITE EM MANUTENÇÃO (Fora do ar para visitantes)"
+        : "Site Online (Operação Normal)";
+    }
+    if (linkPreviewManutencao) {
+      linkPreviewManutencao.hidden = !manutencaoAtiva;
+    }
+    if (botaoToggleManutencao) {
+      botaoToggleManutencao.textContent = manutencaoAtiva
+        ? "Reativar Site para o Público"
+        : "Colocar Site em Manutenção";
+      botaoToggleManutencao.classList.toggle("manut-btn-desativar", manutencaoAtiva);
+      botaoToggleManutencao.classList.toggle("manut-btn-ativar", !manutencaoAtiva);
+    }
+    if (metaManutencao) {
+      var quando = formatarDataManutencao(dados && dados.atualizadoEm);
+      var quem = String((dados && dados.operador) || "").trim();
+      if (quando || quem) {
+        metaManutencao.textContent = "Atualizado" + (quando ? " em " + quando : "") + (quem ? " por " + quem : "");
+        metaManutencao.hidden = false;
+      } else {
+        metaManutencao.hidden = true;
+      }
+    }
+    atualizarCardManutencaoVisibilidade();
+  }
+
+  function carregarStatusManutencao() {
+    atualizarCardManutencaoVisibilidade();
+    if (!ehSessaoMaster()) return;
+    fetch("/api/manutencao/status", { cache: "no-store", credentials: "same-origin" }).then(function (resposta) {
+      return resposta.json().catch(function () { return null; });
+    }).then(function (corpo) {
+      if (corpo && typeof corpo.ativo === "boolean") {
+        renderizarEstadoManutencao(corpo);
+      }
+    }).catch(function () {});
+  }
+
+  function fecharModalManutencao() {
+    if (modalManutencao) modalManutencao.hidden = true;
+    if (overlayManutencao) overlayManutencao.hidden = true;
+    if (senhaModalManutencao) senhaModalManutencao.value = "";
+    if (erroModalManutencao) {
+      erroModalManutencao.hidden = true;
+      erroModalManutencao.textContent = "";
+    }
+    if (confirmarModalManutencao) confirmarModalManutencao.disabled = false;
+  }
+
+  function abrirModalManutencao(alvoAtivo) {
+    if (!ehSessaoMaster() || !modalManutencao) {
+      atualizarCardManutencaoVisibilidade();
+      return;
+    }
+    manutencaoAlvo = !!alvoAtivo;
+    if (tituloModalManutencao) {
+      tituloModalManutencao.textContent = manutencaoAlvo
+        ? "Colocar Site em Manutenção"
+        : "Reativar Site para o Público";
+    }
+    if (avisoModalManutencao) {
+      avisoModalManutencao.textContent = manutencaoAlvo
+        ? "Todos os visitantes verão a página de manutenção (HTTP 503) até que o site seja reativado. A Área Restrita continuará acessível normalmente."
+        : "O site voltará a ficar disponível imediatamente para todos os visitantes.";
+    }
+    if (confirmarModalManutencao) {
+      confirmarModalManutencao.textContent = manutencaoAlvo ? "Confirmar Manutenção" : "Reativar Agora";
+      confirmarModalManutencao.classList.toggle("is-perigo", manutencaoAlvo);
+      confirmarModalManutencao.classList.toggle("is-reativar", !manutencaoAlvo);
+      confirmarModalManutencao.disabled = false;
+    }
+    if (senhaModalManutencao) senhaModalManutencao.value = "";
+    if (erroModalManutencao) {
+      erroModalManutencao.hidden = true;
+      erroModalManutencao.textContent = "";
+    }
+    if (overlayManutencao) {
+      overlayManutencao.hidden = false;
+      overlayManutencao.style.removeProperty("display");
+    }
+    modalManutencao.hidden = false;
+    modalManutencao.style.removeProperty("display");
+    if (senhaModalManutencao) senhaModalManutencao.focus();
+  }
+
+  function confirmarToggleManutencao() {
+    if (!ehSessaoMaster()) {
+      fecharModalManutencao();
+      atualizarCardManutencaoVisibilidade();
+      return;
+    }
+    var senhaMaster = senhaModalManutencao ? String(senhaModalManutencao.value || "").trim() : "";
+    if (!senhaMaster) {
+      if (erroModalManutencao) {
+        erroModalManutencao.hidden = false;
+        erroModalManutencao.textContent = "Informe a Senha Master do Gestor.";
+      }
+      if (senhaModalManutencao) senhaModalManutencao.focus();
+      return;
+    }
+    if (confirmarModalManutencao) confirmarModalManutencao.disabled = true;
+    fetch("/api/manutencao/toggle", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ativo: manutencaoAlvo,
+        senhaMaster: senhaMaster,
+        operador: lerOperador(),
+        dispositivo: dispositivoPainel()
+      })
+    }).then(function (resposta) {
+      return resposta.json().catch(function () { return null; }).then(function (corpo) {
+        if (resposta.status === 401) {
+          window.location.replace("/");
+          throw new Error("Sessão expirada.");
+        }
+        if (!resposta.ok || !corpo || !corpo.ok) {
+          throw new Error((corpo && corpo.erro) || "Não foi possível alterar o Modo Manutenção.");
+        }
+        return corpo;
+      });
+    }).then(function (corpo) {
+      renderizarEstadoManutencao(corpo);
+      fecharModalManutencao();
+    }).catch(function (falha) {
+      if (erroModalManutencao) {
+        erroModalManutencao.hidden = false;
+        erroModalManutencao.textContent = falha && falha.message ? falha.message : "Erro ao alterar Modo Manutenção.";
+      }
+      if (senhaModalManutencao) {
+        senhaModalManutencao.value = "";
+        senhaModalManutencao.focus();
+      }
+    }).then(function () {
+      if (confirmarModalManutencao) confirmarModalManutencao.disabled = false;
+    });
+  }
+
+  if (botaoToggleManutencao) {
+    botaoToggleManutencao.addEventListener("click", function () {
+      abrirModalManutencao(!manutencaoAtiva);
+    });
+  }
+  if (confirmarModalManutencao) {
+    confirmarModalManutencao.addEventListener("click", confirmarToggleManutencao);
+  }
+  if (senhaModalManutencao) {
+    senhaModalManutencao.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        confirmarToggleManutencao();
+      }
+    });
+  }
+  document.querySelectorAll("[data-manutencao-modal-fechar]").forEach(function (el) {
+    el.addEventListener("click", fecharModalManutencao);
+  });
 })();

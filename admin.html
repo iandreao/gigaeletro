@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css?v=120">
-  <link rel="stylesheet" href="css/admin.css?v=72">
+  <link rel="stylesheet" href="css/admin.css?v=73">
 </head>
 <body class="gestor">
   <div class="gestor-topo">
@@ -39,6 +39,22 @@
         <button type="button" data-aba="equipe" aria-selected="false">Acessos Equipe</button>
         <button class="btn btn-line gestor-sair" type="button" data-sair>Sair</button>
       </nav>
+    </div>
+    <div class="wrap manut-barra-wrap" data-manutencao-card hidden>
+      <div class="manut-barra is-online" data-manutencao-barra>
+        <div class="manut-status-grupo">
+          <span class="manut-titulo-label">Status do Site (Modo Manutenção):</span>
+          <span class="manut-indicador" data-manutencao-indicador>
+            <span class="manut-ponto" aria-hidden="true"></span>
+            <strong data-manutencao-texto>Site Online (Operação Normal)</strong>
+          </span>
+          <span class="manut-meta" data-manutencao-meta hidden></span>
+        </div>
+        <div class="manut-acoes">
+          <a class="manut-preview-link" href="/?preview=admin" target="_blank" rel="noopener noreferrer" data-manutencao-preview hidden>Testar site em modo preview</a>
+          <button class="btn manut-btn manut-btn-ativar" type="button" data-manutencao-toggle-btn>Colocar Site em Manutenção</button>
+        </div>
+      </div>
     </div>
     <div class="wrap gestor-topo-orc" data-visao="orcamentos">
       <h1 data-titulo-orcamentos>Orçamentos Recebidos</h1>
@@ -387,8 +403,26 @@
       </div>
     </div>
   </div>
+  <div class="overlay manutencao-overlay" data-manutencao-modal-fechar hidden></div>
+  <div class="modal manut-modal" data-manutencao-modal hidden role="dialog" aria-modal="true" aria-labelledby="titulo-manutencao-modal">
+    <div class="drawer-head">
+      <h2 id="titulo-manutencao-modal" data-manutencao-modal-titulo>Confirmar Alteração do Modo Manutenção</h2>
+      <button type="button" data-manutencao-modal-fechar aria-label="Fechar">×</button>
+    </div>
+    <div class="equipe-limpar-corpo">
+      <p class="equipe-limpar-aviso" data-manutencao-modal-aviso></p>
+      <label>Senha Master do Gestor
+        <input type="password" autocomplete="new-password" data-manutencao-modal-senha value="">
+      </label>
+      <p class="aviso aviso-sutil" data-manutencao-modal-erro hidden></p>
+      <div class="equipe-limpar-acoes">
+        <button class="btn btn-line" type="button" data-manutencao-modal-fechar>Cancelar</button>
+        <button class="btn manut-btn-confirmar" type="button" data-manutencao-modal-confirmar>Confirmar</button>
+      </div>
+    </div>
+  </div>
   <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="js/pedido-pdf.js?v=28"></script>
-  <script src="js/admin.js?v=96"></script>
+  <script src="js/admin.js?v=97"></script>
 </body>
 </html>
