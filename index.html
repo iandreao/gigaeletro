@@ -4,6 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>GigaEletro | Orçamento Online</title>
+  <script>
+    (function () {
+      try {
+        if (/[?&]preview=admin(?:&|$)/i.test(window.location.search)) {
+          sessionStorage.setItem("ge_preview_admin", "1");
+          return;
+        }
+        if (sessionStorage.getItem("ge_preview_admin") === "1") return;
+        fetch("/api/manutencao/status", { cache: "no-store", credentials: "same-origin" })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && data.ativo === true) {
+              window.location.replace("/manutencao.html");
+            }
+          })
+          .catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
   <meta name="description" content="Tudo para sua obra ou reforma, sem sair de casa! 🏡⚡ Monte seu orçamento de materiais elétricos, iluminação e ferramentas direto no site da Gigaeletro.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">

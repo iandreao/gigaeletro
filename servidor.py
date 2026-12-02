@@ -2219,12 +2219,12 @@ REDIS_CHAVE_MANUTENCAO_META = "gigaeletro:manutencao:meta"
 
 def caminho_manutencao():
     if em_vercel():
-        return diretorio_gravavel() / "manutencao.json"
+        return Path("/tmp/manutencao.json")
     return ROOT / "data" / "manutencao.json"
 
 
 def ler_estado_manutencao():
-    """Lê estado do Modo Manutenção do Redis (produção) ou data/manutencao.json (local)."""
+    """Lê estado do Modo Manutenção do Redis (produção) ou fallback em arquivo."""
     estado = {"ativo": False, "atualizadoEm": "", "operador": ""}
     if endereco_redis():
         try:
@@ -2241,7 +2241,6 @@ def ler_estado_manutencao():
             return estado
         except Exception as erro:
             print("manutencao: falha ao ler Redis (%s)" % erro, file=sys.stderr, flush=True)
-            return estado
     arquivo = caminho_manutencao()
     if arquivo.exists():
         try:
@@ -2256,18 +2255,21 @@ def ler_estado_manutencao():
 
 
 def gravar_estado_manutencao(ativo, operador=""):
-    """Persiste Modo Manutenção no Redis (gigaeletro:manutencao) ou data/manutencao.json."""
+    """Persiste Modo Manutenção no Redis (gigaeletro:manutencao) ou fallback seguro em arquivo."""
     registro = {
         "ativo": bool(ativo),
         "atualizadoEm": agora_painel().isoformat(timespec="seconds"),
         "operador": str(operador or EQUIPE_ADMIN).strip()[:80] or EQUIPE_ADMIN,
     }
     if endereco_redis():
-        redis_pipeline([
-            ["SET", REDIS_CHAVE_MANUTENCAO, "1" if registro["ativo"] else "0"],
-            ["SET", REDIS_CHAVE_MANUTENCAO_META, json.dumps(registro, ensure_ascii=False)],
-        ])
-        return registro
+        try:
+            redis_pipeline([
+                ["SET", REDIS_CHAVE_MANUTENCAO, "1" if registro["ativo"] else "0"],
+                ["SET", REDIS_CHAVE_MANUTENCAO_META, json.dumps(registro, ensure_ascii=False)],
+            ])
+            return registro
+        except Exception as erro:
+            print("manutencao: falha ao gravar Redis, usando fallback em arquivo (%s)" % erro, file=sys.stderr, flush=True)
     destino = caminho_manutencao()
     destino.parent.mkdir(parents=True, exist_ok=True)
     temporario = destino.with_suffix(".json.tmp")
@@ -2277,90 +2279,93 @@ def gravar_estado_manutencao(ativo, operador=""):
 
 
 def responder_manutencao_status(saida):
-    estado = ler_estado_manutencao()
-    escrever_json(
-        saida,
-        {
-            "ok": True,
-            "ativo": bool(estado.get("ativo")),
-            "atualizadoEm": str(estado.get("atualizadoEm") or ""),
-            "operador": str(estado.get("operador") or ""),
-        },
-        extra=[
-            ("Cache-Control", "no-store, no-cache, must-revalidate"),
-            ("Pragma", "no-cache"),
-        ],
-    )
+    try:
+        estado = ler_estado_manutencao()
+        escrever_json(
+            saida,
+            {
+                "ok": True,
+                "ativo": bool(estado.get("ativo")),
+                "atualizadoEm": str(estado.get("atualizadoEm") or ""),
+                "operador": str(estado.get("operador") or ""),
+            },
+        )
+    except Exception as erro:
+        print("manutencao: erro em status (%s)" % erro, file=sys.stderr, flush=True)
+        escrever_json(saida, {"ok": True, "ativo": False, "atualizadoEm": "", "operador": ""})
 
 
 def responder_manutencao_toggle(saida):
-    cookie = cookie_de(saida.headers.get("Cookie"))
-    if not token_valido(cookie):
-        escrever_json(saida, {"ok": False, "erro": "Acesso restrito."}, 401)
-        return
-    if not sessao_eh_master(cookie):
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Apenas o Administrador com Senha Master pode alterar o Modo Manutenção.",
-        }, 403)
-        return
-    if not senha_master():
-        escrever_json(saida, {
-            "ok": False,
-            "erro": "Senha Master não configurada no servidor.",
-        }, 503)
-        return
-    corpo = ler_corpo(saida)
-    if corpo is None:
-        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
-        return
     try:
-        dados = json.loads((corpo or b"").decode("utf-8") or "{}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
-        return
-    if not isinstance(dados, dict):
-        escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
-        return
-    master_informada = (
-        dados.get("senhaMaster")
-        or dados.get("senha_master")
-        or dados.get("masterPassword")
-        or ""
-    )
-    if not senha_master_confere(master_informada):
-        escrever_json(saida, {"ok": False, "erro": "Senha Master do Gestor inválida"}, 403)
-        return
-    if "ativo" not in dados:
-        escrever_json(saida, {"ok": False, "erro": "Informe o estado desejado (ativo)."}, 400)
-        return
-    novo_ativo = bool(dados.get("ativo"))
-    operador = str(dados.get("operador") or EQUIPE_ADMIN).strip()[:80] or EQUIPE_ADMIN
-    try:
-        registro = gravar_estado_manutencao(novo_ativo, operador)
-    except Exception as erro:
-        print("manutencao: falha ao gravar (%s)" % erro, file=sys.stderr, flush=True)
-        escrever_json(saida, {"ok": False, "erro": "Não foi possível salvar o estado de manutenção."}, 500)
-        return
-    try:
-        acao_log = "Ativou Modo Manutenção" if novo_ativo else "Desativou Modo Manutenção"
-        gravar_log_equipe(
-            operador,
-            acao_log,
-            dispositivo_equipe(dados.get("dispositivo"), saida.headers.get("User-Agent") or ""),
+        cookie = cookie_de(saida.headers.get("Cookie"))
+        if not token_valido(cookie):
+            escrever_json(saida, {"ok": False, "erro": "Acesso restrito."}, 401)
+            return
+        if not sessao_eh_master(cookie):
+            escrever_json(saida, {
+                "ok": False,
+                "erro": "Apenas o Administrador com Senha Master pode alterar o Modo Manutenção.",
+            }, 403)
+            return
+        if not senha_master():
+            escrever_json(saida, {
+                "ok": False,
+                "erro": "Senha Master não configurada no servidor.",
+            }, 503)
+            return
+        corpo = ler_corpo(saida)
+        if corpo is None:
+            escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+            return
+        try:
+            dados = json.loads((corpo or b"").decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+            return
+        if not isinstance(dados, dict):
+            escrever_json(saida, {"ok": False, "erro": "Requisição inválida."}, 400)
+            return
+        master_informada = (
+            dados.get("senhaMaster")
+            or dados.get("senha_master")
+            or dados.get("masterPassword")
+            or ""
+        )
+        if not senha_master_confere(master_informada):
+            escrever_json(saida, {"ok": False, "erro": "Senha Master do Gestor inválida"}, 403)
+            return
+        if "ativo" not in dados:
+            escrever_json(saida, {"ok": False, "erro": "Informe o estado desejado (ativo)."}, 400)
+            return
+        novo_ativo = bool(dados.get("ativo"))
+        operador = str(dados.get("operador") or EQUIPE_ADMIN).strip()[:80] or EQUIPE_ADMIN
+        try:
+            registro = gravar_estado_manutencao(novo_ativo, operador)
+        except Exception as erro:
+            print("manutencao: falha ao gravar (%s)" % erro, file=sys.stderr, flush=True)
+            escrever_json(saida, {"ok": False, "erro": "Não foi possível salvar o estado de manutenção: %s" % erro}, 500)
+            return
+        try:
+            acao_log = "Ativou Modo Manutenção" if novo_ativo else "Desativou Modo Manutenção"
+            gravar_log_equipe(
+                operador,
+                acao_log,
+                dispositivo_equipe(dados.get("dispositivo"), saida.headers.get("User-Agent") or ""),
+            )
+        except Exception as erro:
+            print("manutencao: falha ao gravar log (%s)" % erro, file=sys.stderr, flush=True)
+        escrever_json(
+            saida,
+            {
+                "ok": True,
+                "ativo": bool(registro.get("ativo")),
+                "atualizadoEm": str(registro.get("atualizadoEm") or ""),
+                "operador": str(registro.get("operador") or ""),
+            },
         )
     except Exception as erro:
-        print("manutencao: falha ao gravar log (%s)" % erro, file=sys.stderr, flush=True)
-    escrever_json(
-        saida,
-        {
-            "ok": True,
-            "ativo": bool(registro.get("ativo")),
-            "atualizadoEm": str(registro.get("atualizadoEm") or ""),
-            "operador": str(registro.get("operador") or ""),
-        },
-        extra=[("Cache-Control", "no-store, no-cache, must-revalidate")],
-    )
+        print("manutencao: erro inesperado em toggle (%s)" % erro, file=sys.stderr, flush=True)
+        escrever_json(saida, {"ok": False, "erro": "Erro interno ao alterar Modo Manutenção: %s" % erro}, 500)
 
 
 def responder_pagina_inicial(saida):
@@ -5706,9 +5711,6 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if caminho == "/admin-estoque":
             self.path = "/admin.html"
-        elif caminho in ("/", "/index.html"):
-            responder_pagina_inicial(self)
-            return
         super().do_GET()
 
     def do_POST(self):

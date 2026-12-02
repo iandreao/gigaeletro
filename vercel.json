@@ -65,7 +65,7 @@
     {
       "src": "api/auditoria.py",
       "use": "@vercel/python",
-      "config": { "includeFiles": ["servidor.py", "index.html", "manutencao.html"] }
+      "config": { "includeFiles": ["servidor.py"] }
     },
     {
       "src": "api/admin/metricas-acesso.py",
@@ -140,8 +140,6 @@
       "headers": { "Location": "https://gigaeletro.com.br/$1" }
     },
     { "src": "/admin-estoque", "dest": "/admin.html" },
-    { "src": "^/$", "dest": "/api/auditoria.py?manutencao=pagina" },
-    { "src": "^/index\\.html$", "dest": "/api/auditoria.py?manutencao=pagina" },
     { "handle": "filesystem" }
   ]
 }
