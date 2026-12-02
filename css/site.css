@@ -2003,14 +2003,11 @@ body { padding-bottom: 0; }
   accent-color: #000;
 }
 .doc-campo { position: relative; }
-.doc-aviso {
-  margin: 0.08rem 0 0;
-  color: #9f1239;
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1.15;
+.doc-aviso,
+[data-campo-aviso],
+[data-doc-aviso] {
+  display: none !important;
 }
-.doc-aviso[hidden] { display: none; }
 @media (max-width: 760px) {
   .cliente-tabs {
     gap: 0.32rem;
@@ -2303,7 +2300,7 @@ body.gestor .admin-page {
     justify-content: flex-end;
     min-width: 0;
   }
-  body.home .cliente-form .form-contato > label > span {
+  body.home .cliente-form .form-contato > label > .campo-rotulo {
     display: block;
     line-height: 1.2;
   }

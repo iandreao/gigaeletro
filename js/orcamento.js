@@ -412,8 +412,6 @@
         balao.remove();
       });
     }
-    var aviso = avisoDoCampo(inputEl);
-    if (aviso) aviso.hidden = true;
   }
 
   function mostrarBalaoCampo(inputEl, mensagem) {
@@ -426,8 +424,6 @@
       }
     }
     inputEl.classList.add("is-invalido");
-    var avisoInline = avisoDoCampo(inputEl);
-    if (avisoInline) avisoInline.hidden = true;
     var label = inputEl.closest ? inputEl.closest("label") : null;
     if (label && mensagem) {
       var balao = document.createElement("span");
@@ -1145,7 +1141,7 @@
     }
     var campo = formCliente && formCliente.elements[nome];
     if (campo) {
-      mostrarBalaoCampo(campo, mensagemAviso || "Dado Inválido");
+      mostrarBalaoCampo(campo, mensagemAviso || "Preencha este campo corretamente.");
     }
   }
 
@@ -1661,34 +1657,6 @@
     };
   }
 
-  function validarCliente(cliente) {
-    if (!cliente.nome || !cliente.celular || !cliente.email || !cliente.endereco || !cliente.numero || !cliente.bairro || !cliente.cidade || !cliente.uf || !cliente.cep) {
-      return "Preencha nome, celular, e-mail e o endereço completo.";
-    }
-    if (!telefoneValido(cliente.celular)) {
-      reterCampo("celular");
-      return "Dado Inválido";
-    }
-    if (!emailValido(cliente.email)) {
-      reterCampo("email");
-      return "Dado Inválido";
-    }
-    if (apenasDigitos(cliente.cep).length !== 8) {
-      reterCampo("cep");
-      return "Dado Inválido";
-    }
-    if (cliente.uf.length !== 2) return "Informe a UF com duas letras.";
-    var digitos = apenasDigitos(cliente.documento);
-    if (tipoPessoa() === "pf" ? !cpfValido(digitos) : !cnpjValido(digitos)) {
-      reterCampo("documento");
-      return "Dado Inválido";
-    }
-    limparAvisoCampo(formCliente && formCliente.elements.documento);
-    limparAvisoCampo(formCliente && formCliente.elements.email);
-    limparAvisoCampo(formCliente && formCliente.elements.cep);
-    return "";
-  }
-
   function emailValido(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
   }
@@ -1708,17 +1676,10 @@
     return tipoPessoa() === "pj" ? !cnpjValido(digitos) : !cpfValido(digitos);
   }
 
-  function avisoDoCampo(campo) {
-    if (!campo || !formCliente) return null;
-    if (campo.name === "documento") return formCliente.querySelector("[data-doc-aviso]");
-    var label = campo.closest("label");
-    return label ? label.querySelector("[data-campo-aviso]") : null;
-  }
-
   function mostrarDadoInvalido(campo) {
     if (!campo) return;
-    var msg = "Dado Inválido";
-    if (campo.name === "documento") msg = tipoPessoa() === "pj" ? "CNPJ inválido." : "CPF inválido.";
+    var msg = "Preencha este campo corretamente.";
+    if (campo.name === "documento") msg = tipoPessoa() === "pj" ? "Informe um CNPJ válido." : "Informe um CPF válido.";
     else if (campo.name === "celular") msg = "Informe um WhatsApp válido.";
     else if (campo.name === "email") msg = "Informe um E-mail válido.";
     mostrarBalaoCampo(campo, msg);
@@ -2358,13 +2319,7 @@
       cepPedido = "";
       if (falha && falha.message === "cep-invalido") {
         var campoCep = formCliente && formCliente.elements.cep;
-        if (campoCep) {
-          var avisoCep = avisoDoCampo(campoCep);
-          if (avisoCep) {
-            avisoCep.hidden = false;
-            avisoCep.textContent = "CEP não encontrado";
-          }
-        }
+        if (campoCep) mostrarBalaoCampo(campoCep, "CEP não encontrado.");
         return;
       }
       mostrarAviso("Não consegui consultar o CEP. Preencha o endereço se desejar.");
