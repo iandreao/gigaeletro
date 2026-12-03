@@ -2517,7 +2517,8 @@
     esconderIdentidade();
     if (erro) erro.hidden = true;
     renderRecentes();
-    fetch("/api/orcamentos?documento=" + encodeURIComponent(docLimpo), { cache: "no-store" }).then(function (resposta) {
+    /* origem=cliente: mesmo com cookie de Administrador neste navegador, o KBA é sempre exigido. */
+    fetch("/api/orcamentos?origem=cliente&documento=" + encodeURIComponent(docLimpo), { cache: "no-store", credentials: "omit" }).then(function (resposta) {
       return resposta.json().catch(function () { return null; }).then(function (corpo) {
         if (!corpo || (!resposta.ok && !corpo.erro)) throw new Error("busca");
         return corpo;

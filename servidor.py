@@ -5427,6 +5427,9 @@ def responder_orcamentos(saida):
         return
     if saida.command == "GET":
         admin = token_valido(cookie_de(saida.headers.get("Cookie")))
+        # "Meus Orçamentos" (origem=cliente) nunca herda o cookie de Administrador: o KBA é sempre exigido.
+        if parametro_consulta(saida.path, "origem") == "cliente":
+            admin = False
         documento = parametro_consulta(saida.path, "documento") or parametro_consulta(saida.path, "cpf_cnpj")
         if not admin and not documento_consulta_valido(documento):
             escrever_json(saida, {"ok": False, "erro": "Acesso restrito."}, 401)
