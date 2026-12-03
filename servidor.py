@@ -364,8 +364,13 @@ def token_valido(valor):
     return bool(info and info.get("ok"))
 
 
-def sessao_eh_master(saida):
-    info = interpretar_token(cookie_de(saida.headers.get("Cookie")))
+def sessao_eh_master(origem):
+    if hasattr(origem, "headers"):
+        token = cookie_de(origem.headers.get("Cookie"))
+    else:
+        bruto = str(origem or "")
+        token = cookie_de(bruto) if (COOKIE_ADMIN + "=") in bruto else bruto
+    info = interpretar_token(token)
     return bool(info and info.get("ok") and info.get("is_master"))
 
 
@@ -2286,13 +2291,14 @@ def responder_manutencao_status(saida):
             {
                 "ok": True,
                 "ativo": bool(estado.get("ativo")),
+                "manutencao": bool(estado.get("ativo")),
                 "atualizadoEm": str(estado.get("atualizadoEm") or ""),
                 "operador": str(estado.get("operador") or ""),
             },
         )
     except Exception as erro:
         print("manutencao: erro em status (%s)" % erro, file=sys.stderr, flush=True)
-        escrever_json(saida, {"ok": True, "ativo": False, "atualizadoEm": "", "operador": ""})
+        escrever_json(saida, {"ok": True, "ativo": False, "manutencao": False, "atualizadoEm": "", "operador": ""})
 
 
 def responder_manutencao_toggle(saida):
@@ -2301,7 +2307,7 @@ def responder_manutencao_toggle(saida):
         if not token_valido(cookie):
             escrever_json(saida, {"ok": False, "erro": "Acesso restrito."}, 401)
             return
-        if not sessao_eh_master(cookie):
+        if not sessao_eh_master(saida):
             escrever_json(saida, {
                 "ok": False,
                 "erro": "Apenas o Administrador com Senha Master pode alterar o Modo Manutenção.",
@@ -2359,6 +2365,7 @@ def responder_manutencao_toggle(saida):
             {
                 "ok": True,
                 "ativo": bool(registro.get("ativo")),
+                "manutencao": bool(registro.get("ativo")),
                 "atualizadoEm": str(registro.get("atualizadoEm") or ""),
                 "operador": str(registro.get("operador") or ""),
             },
@@ -2371,8 +2378,7 @@ def responder_manutencao_toggle(saida):
 def responder_pagina_inicial(saida):
     """Entrega index.html normalmente ou manutencao.html com HTTP 503 quando em manutenção."""
     estado = ler_estado_manutencao()
-    cookie = cookie_de(saida.headers.get("Cookie"))
-    bypass_master = sessao_eh_master(cookie)
+    bypass_master = sessao_eh_master(saida)
     em_manutencao = bool(estado.get("ativo")) and not bypass_master
     arquivo = (ROOT / "manutencao.html") if em_manutencao else (ROOT / "index.html")
     try:
