@@ -266,8 +266,6 @@ body.gestor .admin-page .drop-texto {
 
 /* Painel comercial */
 body.gestor .dash {
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   padding-bottom: 1rem;
 }
 .dash-cor-tradicional { background: var(--ink); }
@@ -981,7 +979,7 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   background: transparent;
 }
 /* Rolagem: ver o bloco ".admin-table-scroll" no fim deste arquivo. */
-.equipe-lista-box {
+.equipe-lista-scroll {
   border: 1px solid var(--gray-200, #e2e8f0);
   border-radius: 0.55rem;
   background: var(--white);
@@ -1098,7 +1096,7 @@ body.gestor .equipe-lista-tabela td.equipe-cel-acao {
   font-size: 0.68rem;
   font-weight: 700;
 }
-.equipe-resumo-box {
+.engajamento-tabela-scroll {
   width: 100%;
   max-width: 100%;
 }
@@ -1186,7 +1184,7 @@ body.gestor .equipe-acoes-tabela td {
 .equipe-acoes-overlay { z-index: 60; }
 .equipe-acoes-modal { z-index: 61; }
 @media (max-width: 767px) {
-  .equipe-resumo-box {
+  .engajamento-tabela-scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -1503,24 +1501,35 @@ body.gestor .admin-table-scroll {
 body.gestor .admin-table-scroll .gestor-tabela thead th { position: sticky; top: 0; }
 
 /* Alturas por tabela */
-body.gestor .admin-table-scroll[data-scroll="equipe-lista"] { --scroll-max: 195px; }
-body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] { --scroll-max: 240px; }
+body.gestor .admin-table-scroll[data-scroll="equipe-lista"] { --scroll-max: 175px; }
+body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] { --scroll-max: 210px; }
 body.gestor .admin-table-scroll[data-scroll="auditoria"] { --scroll-max: 240px; }
 body.gestor .admin-table-scroll[data-scroll="painel"] { --scroll-max: 240px; }
 body.gestor .admin-table-scroll[data-scroll="modal-acoes"] { --scroll-max: min(360px, 55vh); }
-body.gestor .admin-table-scroll[data-scroll="orcamentos"],
-body.gestor .admin-table-scroll[data-scroll="trafego"] {
+body.gestor .admin-table-scroll[data-scroll="orcamentos"] {
   --scroll-max: min(420px, calc(100dvh - 12.25rem));
 }
+/* Tráfego tem título, resumo e filtros acima da tabela: desconta essa altura para a aba não estourar */
+body.gestor .admin-table-scroll[data-scroll="trafego"] {
+  --scroll-max: min(420px, max(160px, calc(100dvh - 20rem)));
+}
+/* Box superior da equipe: largura do conteúdo, barra colada à direita da coluna "Ação" */
+body.gestor .equipe-lista-scroll {
+  width: fit-content;
+  min-width: min(100%, 300px);
+  max-width: 100%;
+}
+body.gestor .engajamento-tabela-scroll { width: 100%; }
 /* Resumo: colunas nowrap, a tabela cresce na horizontal e o wrapper rola */
 body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] > table { width: max-content; }
 
-/* Abas com vários blocos empilhados: a própria aba rola quando o conteúdo passa da tela */
+/* Sem barra de rolagem externa nas abas: só os boxes/tabelas rolam, cada um por conta própria */
+body.gestor .gestor-pagina,
 body.gestor .gestor-pagina.equipe,
-body.gestor .gestor-pagina.trafego {
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 0.75rem;
+body.gestor .gestor-pagina.trafego,
+body.gestor .gestor-pagina.dash {
+  overflow: visible;
 }
 body.gestor .gestor-pagina.equipe > .equipe-bloco { flex: none; }
+body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.5rem; }
+body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
