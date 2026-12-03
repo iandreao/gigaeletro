@@ -1588,3 +1588,57 @@ body.gestor .scroll-engajamento-lista thead th {
   background: #64748b;
   border-radius: 4px;
 }
+
+/* ==========================================================================
+   Desktop (>= 769px): título + filtros + "Limpar Período" na mesma linha e
+   boxes compactos = cabeçalho + 4 linhas (barra vertical a partir do 5º registro).
+   O layout mobile (<= 768px) permanece como está.
+   ========================================================================== */
+@media (min-width: 769px) {
+  body.gestor .equipe-engajamento-topo {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin: 0 0 0.3rem;
+  }
+  body.gestor .equipe-engajamento-topo h2 {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+  }
+  body.gestor .equipe-engajamento-topo .equipe-periodo {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    min-width: 0;
+  }
+  body.gestor .equipe-engajamento-topo .equipe-periodo-btn { white-space: nowrap; }
+  body.gestor .equipe-engajamento-topo .equipe-periodo-limpar {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  body.gestor .scroll-equipe-lista,
+  body.gestor .scroll-engajamento-lista {
+    height: 142px !important;
+    min-height: 142px !important;
+    max-height: 142px !important;
+    overflow-y: auto !important;
+  }
+  body.gestor .scroll-equipe-lista th,
+  body.gestor .scroll-equipe-lista td,
+  body.gestor .scroll-engajamento-lista th,
+  body.gestor .scroll-engajamento-lista td {
+    height: 28px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  /* O botão de ações (badge) é mais alto que o texto: padding menor mantém a linha em 28px. */
+  body.gestor .scroll-engajamento-lista th,
+  body.gestor .scroll-engajamento-lista td {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+}
