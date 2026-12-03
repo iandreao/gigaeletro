@@ -1472,8 +1472,10 @@ body.gestor .admin-table-scroll {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #9ca3af #f3f4f6;
+}
+/* Chrome/Edge novos ignoram ::-webkit-scrollbar quando scrollbar-width/color existem: só usa no Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  .admin-table-scroll { scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
 }
 .admin-table-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
 .admin-table-scroll::-webkit-scrollbar-track { background: #f3f4f6; border-radius: 999px; }
@@ -1533,3 +1535,46 @@ body.gestor .gestor-pagina.dash {
 body.gestor .gestor-pagina.equipe > .equipe-bloco { flex: none; }
 body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.5rem; }
 body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
+
+/* ==========================================================================
+   Acessos Equipe: barras internas sempre visíveis (precedência final)
+   ========================================================================== */
+body.gestor .equipe-lista-scroll,
+.equipe-lista-scroll {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  max-height: 142px !important; /* força overflow já a partir do 4º/5º funcionário */
+  overflow-y: scroll !important; /* trilha da barra sempre visível */
+  overflow-x: auto;
+  padding-right: 4px;
+  border-radius: 6px;
+}
+body.gestor .engajamento-tabela-scroll,
+.engajamento-tabela-scroll {
+  display: block;
+  width: 100%;
+  max-height: 185px !important; /* força overflow independente no quadro de engajamento */
+  overflow-y: scroll !important;
+  overflow-x: auto;
+  border-radius: 6px;
+}
+body.gestor .equipe-lista-scroll thead th,
+body.gestor .engajamento-tabela-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #ffffff;
+}
+.equipe-lista-scroll::-webkit-scrollbar,
+.engajamento-tabela-scroll::-webkit-scrollbar,
+.admin-table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.equipe-lista-scroll::-webkit-scrollbar-track,
+.engajamento-tabela-scroll::-webkit-scrollbar-track,
+.admin-table-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+.equipe-lista-scroll::-webkit-scrollbar-thumb,
+.engajamento-tabela-scroll::-webkit-scrollbar-thumb,
+.admin-table-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+.equipe-lista-scroll::-webkit-scrollbar-thumb:hover,
+.engajamento-tabela-scroll::-webkit-scrollbar-thumb:hover,
+.admin-table-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
