@@ -628,19 +628,39 @@
     var fundo = document.querySelector("[data-historico-overlay]");
     if (modal) modal.hidden = !aberto;
     if (fundo) fundo.hidden = !aberto;
+    /* KBA sempre exigido: ao abrir E ao fechar o modal o estado volta ao zero (nada persiste).
+       A autorização só vale enquanto a consulta ativa estiver aberta no modal. */
+    resetarConsultaHistorico();
     if (!aberto) return;
+    var campoBusca = document.querySelector("[data-historico-documento]");
+    if (campoBusca) window.setTimeout(function () { campoBusca.focus(); }, 0);
+  }
+
+  function resetarConsultaHistorico() {
     documentoConsulta = "";
     historicoConsulta = [];
     historicoBuscando = false;
-    historicoPedido += 1;
+    historicoPedido += 1; /* descarta respostas de buscas/validações ainda em andamento */
     esconderIdentidade();
     var campoBusca = document.querySelector("[data-historico-documento]");
     var erroBusca = document.querySelector("[data-historico-erro]");
+    var botaoIdentidade = document.querySelector("[data-identidade-confirmar]");
     if (campoBusca) campoBusca.value = "";
     if (erroBusca) erroBusca.hidden = true;
+    if (botaoIdentidade) botaoIdentidade.textContent = "Confirmar Dados";
     renderRecentes();
-    if (campoBusca) window.setTimeout(function () { campoBusca.focus(); }, 0);
   }
+
+  /* Remove qualquer autorização KBA que versões antigas possam ter guardado no navegador. */
+  (function limparAutorizacaoKbaAntiga() {
+    [window.localStorage, window.sessionStorage].forEach(function (armazenamento) {
+      try {
+        Object.keys(armazenamento).forEach(function (chave) {
+          if (/kba|identidade|verificad|autoriz/i.test(chave)) armazenamento.removeItem(chave);
+        });
+      } catch (erro) { /* o navegador pode bloquear o armazenamento */ }
+    });
+  })();
 
   document.querySelectorAll("[data-abrir-historico]").forEach(function (botao) {
     botao.addEventListener("click", function (evento) {
