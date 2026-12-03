@@ -1549,7 +1549,26 @@ def ler_corpo(entrada):
     return entrada.rfile.read(tamanho)
 
 
+def bloquear_se_manutencao(saida, permitir_admin=True):
+    """Bloqueia rotas públicas com HTTP 503 JSON quando o Modo Manutenção estiver ativo."""
+    if str(saida.headers.get("X-Preview-Admin") or "").strip() == "1":
+        return False
+    if permitir_admin and token_valido(cookie_de(saida.headers.get("Cookie"))):
+        return False
+    if not ler_estado_manutencao().get("ativo"):
+        return False
+    escrever_json(
+        saida,
+        {"ok": False, "manutencao": True, "erro": "Site em manutenção"},
+        503,
+        extra=[("Retry-After", "300")],
+    )
+    return True
+
+
 def responder_catalogo(saida):
+    if bloquear_se_manutencao(saida):
+        return
     try:
         conteudo = catalogo_publicado()
         if conteudo is None:
@@ -4768,6 +4787,8 @@ def remover_lead_trafego(telefone="", email=""):
 
 
 def responder_registrar_acesso(saida):
+    if bloquear_se_manutencao(saida):
+        return
     # Lead com contato: telefone válido ou e-mail válido. Sem geo por IP.
     try:
         agente = saida.headers.get("User-Agent") or ""
@@ -4962,6 +4983,8 @@ def disparar_resend(chave, payload):
 
 
 def responder_enviar_orcamento_email(saida):
+    if bloquear_se_manutencao(saida):
+        return
     try:
         tamanho = int(saida.headers.get("Content-Length", "0") or "0")
     except ValueError:
@@ -5398,6 +5421,8 @@ def responder_validar_identidade(saida, corpo):
 
 
 def responder_orcamentos(saida):
+    if bloquear_se_manutencao(saida):
+        return
     if saida.command == "GET":
         admin = token_valido(cookie_de(saida.headers.get("Cookie")))
         documento = parametro_consulta(saida.path, "documento") or parametro_consulta(saida.path, "cpf_cnpj")
@@ -5566,6 +5591,8 @@ def responder_orcamentos(saida):
 
 
 def responder_orcamento_pdf(saida):
+    if bloquear_se_manutencao(saida):
+        return
     corpo = ler_corpo(saida)
     if corpo is None:
         escrever_json(saida, {"ok": False, "erro": "Não foi possível guardar o PDF."}, 400)
@@ -5635,6 +5662,8 @@ def html_preview_orcamento(ident):
 
 
 def responder_ver_pdf(saida):
+    if bloquear_se_manutencao(saida):
+        return
     ident = parametro_consulta(saida.path, "id")
     if not ident:
         saida.send_error(404)

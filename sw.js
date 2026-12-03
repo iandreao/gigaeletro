@@ -1,10 +1,10 @@
 /* Service Worker GigaEletro — Network-First para navegação (respeita 503 Manutenção) e SWR para assets. */
-var CACHE_ESTATICO = "gigaeletro-static-v2026-12-03-1";
+var CACHE_ESTATICO = "gigaeletro-static-v2026-12-03-2";
 var PRECACHE = [
   "/manifest.json",
   "/assets/logo-gigaeletro.jpg?v=3",
   "/assets/loja-gigaeletro.jpg",
-  "/css/site.css?v=137",
+  "/css/site.css?v=138",
   "/css/gigavoz.css?v=1.0.98"
 ];
 
@@ -60,7 +60,10 @@ self.addEventListener("fetch", function (evento) {
     return;
   }
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf("/api/") === 0) return;
+  if (url.pathname === "/api/manutencao/status" || url.pathname.indexOf("/api/") === 0) {
+    evento.respondWith(fetch(pedido, { cache: "no-store" }));
+    return;
+  }
 
   // Navegação principal (/, /index.html): Network-First e nunca serve cache sobre HTTP 503 (Manutenção).
   if (ehNavegacaoPrincipal(pedido, url)) {
