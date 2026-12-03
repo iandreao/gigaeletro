@@ -1630,6 +1630,8 @@ def listar_funcionarios_equipe(somente_ativos=False):
         finally:
             conn.close()
         itens = [{"id": str(l["id"]), "nome": nome_funcionario(l["nome"]), "ativo": bool(l["ativo"])} for l in linhas]
+    # Nunca devolve registros vazios/órfãos (id ou nome em branco).
+    itens = [item for item in itens if item.get("id") and str(item.get("nome") or "").strip()]
     itens.sort(key=lambda item: item["nome"].casefold())
     if somente_ativos:
         itens = [item for item in itens if item["ativo"]]

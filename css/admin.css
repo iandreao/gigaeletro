@@ -978,12 +978,6 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   cursor: not-allowed;
   background: transparent;
 }
-/* Rolagem: ver o bloco ".admin-table-scroll" no fim deste arquivo. */
-.box-equipe-scroll {
-  border: 1px solid var(--gray-200, #e2e8f0);
-  border-radius: 0.55rem;
-  background: var(--white);
-}
 body.gestor .equipe-lista-tabela {
   width: 100% !important;
   min-width: 0 !important;
@@ -1096,10 +1090,6 @@ body.gestor .equipe-lista-tabela td.equipe-cel-acao {
   font-size: 0.68rem;
   font-weight: 700;
 }
-.box-engajamento-scroll {
-  width: 100%;
-  max-width: 100%;
-}
 body.gestor .equipe-resumo-tabela {
   width: max-content;
   min-width: 100%;
@@ -1184,10 +1174,6 @@ body.gestor .equipe-acoes-tabela td {
 .equipe-acoes-overlay { z-index: 60; }
 .equipe-acoes-modal { z-index: 61; }
 @media (max-width: 767px) {
-  .box-engajamento-scroll {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
   .equipe-acoes-modal:not([hidden]) {
     width: 92vw;
     max-width: 92vw;
@@ -1503,8 +1489,6 @@ body.gestor .admin-table-scroll {
 body.gestor .admin-table-scroll .gestor-tabela thead th { position: sticky; top: 0; }
 
 /* Alturas por tabela */
-body.gestor .admin-table-scroll[data-scroll="equipe-lista"] { --scroll-max: 175px; }
-body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] { --scroll-max: 210px; }
 body.gestor .admin-table-scroll[data-scroll="auditoria"] { --scroll-max: 240px; }
 body.gestor .admin-table-scroll[data-scroll="painel"] { --scroll-max: 240px; }
 body.gestor .admin-table-scroll[data-scroll="modal-acoes"] { --scroll-max: min(360px, 55vh); }
@@ -1515,8 +1499,6 @@ body.gestor .admin-table-scroll[data-scroll="orcamentos"] {
 body.gestor .admin-table-scroll[data-scroll="trafego"] {
   --scroll-max: min(420px, max(160px, calc(100dvh - 20rem)));
 }
-/* Resumo: colunas nowrap, a tabela cresce na horizontal e o wrapper rola */
-body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] > table { width: max-content; }
 
 /* Sem barra de rolagem externa nas abas: só os boxes/tabelas rolam, cada um por conta própria */
 body.gestor .gestor-pagina,
@@ -1530,50 +1512,66 @@ body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.5rem; }
 body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
 
 /* ==========================================================================
-   Acessos Equipe: barras internas sempre visíveis (precedência final)
+   Acessos Equipe: dois boxes com rolagem vertical independente
+   - max-height (sem height fixo): box justo com poucos registros; barra a partir do 4º.
+   - Nenhum pai direto (.equipe-bloco, .equipe-cadastro-grupo) usa overflow/height travados.
    ========================================================================== */
-/* Box 1: lista de funcionários (altura fixa; o formulário Nome/Novo/Alterar/Excluir fica fora, acima) */
-body.gestor .box-equipe-scroll,
-.box-equipe-scroll {
+.scroll-equipe-lista {
   display: block;
   box-sizing: border-box;
-  width: fit-content;
-  min-width: 310px;
+  width: 340px;
   max-width: 100%;
-  height: 142px !important;
-  max-height: 142px !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  border-radius: 6px;
+  max-height: 138px; /* ~3,5 linhas: 3 completas + metade da 4ª indicam a rolagem */
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
 }
-/* Box 2: tabela de engajamento (título e filtros ficam fora, acima) */
-body.gestor .box-engajamento-scroll,
-.box-engajamento-scroll {
+.scroll-equipe-lista table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+.scroll-engajamento-lista {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  height: 175px !important;
-  max-height: 175px !important;
-  overflow-y: auto !important;
-  overflow-x: auto !important;
-  border-radius: 6px;
-}
-body.gestor .box-equipe-scroll thead th,
-body.gestor .box-engajamento-scroll thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  max-height: 165px; /* cabeçalho + 3,5 linhas: barra vertical para ver o 4º/5º+ */
+  overflow-y: auto;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   background: #fff;
 }
-.box-equipe-scroll::-webkit-scrollbar,
-.box-engajamento-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
-.box-equipe-scroll::-webkit-scrollbar-track,
-.box-engajamento-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-.box-equipe-scroll::-webkit-scrollbar-thumb,
-.box-engajamento-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
-.box-equipe-scroll::-webkit-scrollbar-thumb:hover,
-.box-engajamento-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+.scroll-engajamento-lista table {
+  border-collapse: collapse;
+  margin: 0;
+}
+body.gestor .scroll-equipe-lista table,
+body.gestor .scroll-engajamento-lista table { margin: 0; border-collapse: collapse; }
+body.gestor .scroll-equipe-lista thead th,
+body.gestor .scroll-engajamento-lista thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f8fafc;
+}
+.scroll-equipe-lista::-webkit-scrollbar,
+.scroll-engajamento-lista::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-equipe-lista::-webkit-scrollbar-track,
+.scroll-engajamento-lista::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.scroll-equipe-lista::-webkit-scrollbar-thumb,
+.scroll-engajamento-lista::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 4px;
+}
 @supports not selector(::-webkit-scrollbar) {
-  .box-equipe-scroll,
-  .box-engajamento-scroll { scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
+  .scroll-equipe-lista,
+  .scroll-engajamento-lista { scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
 }

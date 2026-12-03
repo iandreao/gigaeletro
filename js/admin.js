@@ -2018,10 +2018,13 @@
   function renderEquipeCadastro(funcionarios) {
     var lista = document.querySelector("[data-equipe-lista]");
     if (!lista) return;
-    var itens = (funcionarios || []).filter(function (item) { return item.id !== "admin"; });
+    var itens = (funcionarios || []).filter(function (item) {
+      return item && item.id && item.id !== "admin" && item.nome && String(item.nome).trim() !== "";
+    });
     if (equipeSelecionadoId && !itens.some(function (item) { return item.id === equipeSelecionadoId; })) {
       limparSelecaoEquipe();
     }
+    lista.innerHTML = "";
     lista.innerHTML = itens.length ? itens.map(function (item) {
       var selecionado = item.id === equipeSelecionadoId ? " is-selecionado" : "";
       return '<tr class="' + selecionado.trim() + '" data-equipe-linha="' + escapar(item.id) + '" data-nome="' + escapar(item.nome) + '">' +
@@ -2334,7 +2337,10 @@
   function renderEquipeResumo(resumo) {
     var lista = document.querySelector("[data-equipe-resumo]");
     if (!lista) return;
-    var itens = resumo || resumoEquipeFiltrado(equipePeriodo);
+    var itens = (resumo || resumoEquipeFiltrado(equipePeriodo)).filter(function (item) {
+      return item && item.nome && String(item.nome).trim() !== "";
+    });
+    lista.innerHTML = "";
     lista.innerHTML = itens.map(function (item) {
       var nunca = item.ultimo_acesso === "Nunca acessou" || item.ultimo_acesso === "Sem acesso no período";
       var acoes = Number(item.acoes_executadas || 0);
@@ -2570,11 +2576,23 @@
       var nome = String((campoEquipeNome && campoEquipeNome.value) || "este funcionário").trim();
       if (!window.confirm("Excluir definitivamente o cadastro de " + nome + "?")) return;
       avisoEquipeCadastro("");
+      var idExcluido = equipeSelecionadoId;
       postEquipeFuncionario({
         acao: "excluir_funcionario",
-        id: equipeSelecionadoId
+        id: idExcluido
       }).then(function () {
+        // Remove já da memória e da tela; depois recarrega do servidor para conferir.
+        var removido = (equipeDados.funcionarios || []).filter(function (item) { return item && item.id === idExcluido; })[0];
+        equipeDados.funcionarios = (equipeDados.funcionarios || []).filter(function (item) { return item && item.id !== idExcluido; });
+        if (removido && removido.nome) {
+          var chave = String(removido.nome).normalize("NFC").toLowerCase();
+          equipeDados.resumo = (equipeDados.resumo || []).filter(function (item) {
+            return item && String(item.nome || "").normalize("NFC").toLowerCase() !== chave;
+          });
+        }
         limparSelecaoEquipe();
+        renderEquipeCadastro(equipeDados.funcionarios);
+        renderEquipeResumo(resumoEquipeFiltrado(equipePeriodo));
         carregarAcessosEquipe();
         carregarFuncionariosLogin();
       }).catch(function (falha) {
