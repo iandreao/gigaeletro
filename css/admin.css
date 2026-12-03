@@ -1512,56 +1512,53 @@ body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.5rem; }
 body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
 
 /* ==========================================================================
-   Acessos Equipe: dois boxes com rolagem vertical independente
-   - max-height (sem height fixo): box justo com poucos registros; barra a partir do 4º.
-   - Nenhum pai direto (.equipe-bloco, .equipe-cadastro-grupo) usa overflow/height travados.
+   Acessos Equipe: dois boxes com altura FIXA e rolagem vertical interna
+   - Altura fixa: incluir o 5º funcionário não desloca o card "Resumo de Engajamento".
+   - Sem scrollbar-width/scrollbar-color: no Chrome/Edge eles anulariam o ::-webkit-scrollbar.
+   - Pais (.gestor-pagina.equipe, .equipe-bloco, .equipe-cadastro-grupo): sem overflow/height
+     travados; .equipe-bloco é flex:none e .gestor-pagina já tem min-height:0.
    ========================================================================== */
+body.gestor .scroll-equipe-lista,
 .scroll-equipe-lista {
   display: block;
   box-sizing: border-box;
   width: 340px;
   max-width: 100%;
-  max-height: 210px; /* ~4 a 5 linhas visíveis; acima disso a barra vertical aparece */
-  overflow-y: auto;
+  height: 145px;
+  max-height: 145px;
+  overflow-y: scroll !important;
   overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fff;
-  scrollbar-width: thin;
-  scrollbar-color: #94a3b8 #f1f5f9;
   -webkit-overflow-scrolling: touch;
 }
-.scroll-equipe-lista table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0;
-}
+body.gestor .scroll-engajamento-lista,
 .scroll-engajamento-lista {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  max-height: 230px; /* ~4 a 5 linhas visíveis; acima disso a barra vertical aparece */
-  overflow-y: auto;
+  height: 175px;
+  max-height: 175px;
+  overflow-y: scroll !important;
   overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fff;
-  scrollbar-width: thin;
-  scrollbar-color: #94a3b8 #f1f5f9;
   -webkit-overflow-scrolling: touch;
 }
-.scroll-engajamento-lista table {
-  border-collapse: collapse;
-  margin: 0;
-}
 body.gestor .scroll-equipe-lista table,
-body.gestor .scroll-engajamento-lista table { margin: 0; border-collapse: collapse; }
+body.gestor .scroll-engajamento-lista table {
+  margin: 0;
+  border-collapse: collapse;
+}
+body.gestor .scroll-equipe-lista table { width: 100%; }
 body.gestor .scroll-equipe-lista thead th,
 body.gestor .scroll-engajamento-lista thead th {
   position: sticky;
   top: 0;
-  z-index: 5;
-  background: #fff;
+  z-index: 10;
+  background-color: #ffffff;
 }
 .scroll-equipe-lista::-webkit-scrollbar,
 .scroll-engajamento-lista::-webkit-scrollbar {
