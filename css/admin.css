@@ -1521,12 +1521,15 @@ body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
   box-sizing: border-box;
   width: 340px;
   max-width: 100%;
-  max-height: 138px; /* ~3,5 linhas: 3 completas + metade da 4ª indicam a rolagem */
+  max-height: 210px; /* ~4 a 5 linhas visíveis; acima disso a barra vertical aparece */
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+  -webkit-overflow-scrolling: touch;
 }
 .scroll-equipe-lista table {
   width: 100%;
@@ -1537,12 +1540,15 @@ body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
   display: block;
   box-sizing: border-box;
   width: 100%;
-  max-height: 165px; /* cabeçalho + 3,5 linhas: barra vertical para ver o 4º/5º+ */
+  max-height: 230px; /* ~4 a 5 linhas visíveis; acima disso a barra vertical aparece */
   overflow-y: auto;
   overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+  -webkit-overflow-scrolling: touch;
 }
 .scroll-engajamento-lista table {
   border-collapse: collapse;
@@ -1555,7 +1561,7 @@ body.gestor .scroll-engajamento-lista thead th {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: #f8fafc;
+  background: #fff;
 }
 .scroll-equipe-lista::-webkit-scrollbar,
 .scroll-engajamento-lista::-webkit-scrollbar {
@@ -1570,8 +1576,4 @@ body.gestor .scroll-engajamento-lista thead th {
 .scroll-engajamento-lista::-webkit-scrollbar-thumb {
   background: #94a3b8;
   border-radius: 4px;
-}
-@supports not selector(::-webkit-scrollbar) {
-  .scroll-equipe-lista,
-  .scroll-engajamento-lista { scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
 }
