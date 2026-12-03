@@ -1577,7 +1577,7 @@
     return '<div class="dash-divisao" role="img" aria-label="' + escapar(partes.map(function (parte) {
       return parte.nome + " " + pct(parte.dado.pct);
     }).join(", ")) + '">' + barra + '</div>' +
-      '<div class="dash-tabela-caixa"><table class="dash-tabela">' +
+      '<div class="dash-tabela-caixa admin-table-scroll" data-scroll="painel"><table class="dash-tabela">' +
       '<thead><tr><th scope="col">Categoria</th><th scope="col">Qtd.</th><th scope="col">Valor (R$)</th><th scope="col">%</th></tr></thead>' +
       '<tbody>' + linhas + '</tbody>' +
       '<tfoot><tr><th scope="row">Total:</th><td>' + totalQtd + '</td><td>' + moedaPainel(totalValor) + '</td>' +
@@ -2258,7 +2258,7 @@
     var logs = logsAcoesFiltrados(equipeModalNome, equipeModalInicio, equipeModalFim);
     atualizarBotaoExcluirAcoes(logs.length);
     modalEquipeCorpo.innerHTML = logs.length
-      ? '<div class="equipe-acoes-modal-scroll"><table class="gestor-tabela equipe-tabela equipe-acoes-tabela"><thead><tr><th>Horário Exato</th><th>Opção / Ação Executada</th><th>Dispositivo</th></tr></thead><tbody>' +
+      ? '<div class="equipe-acoes-modal-scroll admin-table-scroll" data-scroll="modal-acoes"><table class="gestor-tabela equipe-tabela equipe-acoes-tabela"><thead><tr><th>Horário Exato</th><th>Opção / Ação Executada</th><th>Dispositivo</th></tr></thead><tbody>' +
         logs.map(function (item) {
           return "<tr><td>" + escapar(item.horario) + "</td><td>" + escapar(item.acao) + "</td><td>" + escapar(item.dispositivo || "—") + "</td></tr>";
         }).join("") +

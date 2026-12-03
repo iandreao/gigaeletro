@@ -980,29 +980,12 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   cursor: not-allowed;
   background: transparent;
 }
+/* Rolagem: ver o bloco ".admin-table-scroll" no fim deste arquivo. */
 .equipe-lista-box {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  max-height: 240px;
-  overflow-x: hidden;
-  overflow-y: auto;
   border: 1px solid var(--gray-200, #e2e8f0);
   border-radius: 0.55rem;
   background: var(--white);
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: #9ca3af #f3f4f6;
 }
-.equipe-lista-box::-webkit-scrollbar,
-.equipe-resumo-box::-webkit-scrollbar { width: 8px; height: 8px; }
-.equipe-lista-box::-webkit-scrollbar-track,
-.equipe-resumo-box::-webkit-scrollbar-track { background: #f3f4f6; border-radius: 999px; }
-.equipe-lista-box::-webkit-scrollbar-thumb,
-.equipe-resumo-box::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 999px; }
-.equipe-lista-box::-webkit-scrollbar-thumb:hover,
-.equipe-resumo-box::-webkit-scrollbar-thumb:hover { background: #6b7280; }
 body.gestor .equipe-lista-tabela {
   width: 100% !important;
   min-width: 0 !important;
@@ -1116,28 +1099,8 @@ body.gestor .equipe-lista-tabela td.equipe-cel-acao {
   font-weight: 700;
 }
 .equipe-resumo-box {
-  box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  max-height: min(380px, 52dvh);
-  overflow-x: auto;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: #9ca3af #f3f4f6;
-}
-body.gestor .equipe-resumo-box {
-  flex: none;
-  min-height: 0;
-  max-height: min(380px, 52dvh);
-  overflow-y: auto;
-}
-body.gestor .equipe-resumo-tabela thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #f3f5f4;
-  box-shadow: 0 1px 0 var(--gray-200, #e2e8f0);
 }
 body.gestor .equipe-resumo-tabela {
   width: max-content;
@@ -1489,3 +1452,75 @@ body.gestor .gestor-detalhe-corpo {
   color: #ffffff;
   border-color: #15803d;
 }
+
+/* ==========================================================================
+   Rolagem padronizada das tabelas/boxes da Área Restrita (.admin-table-scroll)
+   - O wrapper rola (vertical e horizontal); a <table> fica dentro, sem overflow.
+   - Nenhum pai direto usa overflow:hidden. Cabeçalho fixo (sticky) durante a rolagem.
+   - Fica no fim do arquivo para vencer as regras antigas do site.css / mobile.
+   ========================================================================== */
+.admin-table-scroll,
+body.gestor .admin-table-scroll {
+  --scroll-max: 420px;
+  box-sizing: border-box;
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  max-height: var(--scroll-max);
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af #f3f4f6;
+}
+.admin-table-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
+.admin-table-scroll::-webkit-scrollbar-track { background: #f3f4f6; border-radius: 999px; }
+.admin-table-scroll::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 999px; }
+.admin-table-scroll::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+.admin-table-scroll > table {
+  display: table;
+  min-width: 100%;
+  border-collapse: collapse;
+}
+.admin-table-scroll > table > thead { display: table-header-group; }
+.admin-table-scroll > table > tbody { display: table-row-group; }
+.admin-table-scroll > table > tfoot { display: table-footer-group; }
+.admin-table-scroll > table > thead > tr,
+.admin-table-scroll > table > tbody > tr,
+.admin-table-scroll > table > tfoot > tr { display: table-row; }
+.admin-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #f8fafc;
+  box-shadow: 0 1px 0 var(--gray-200, #e2e8f0);
+}
+.admin-table-scroll .gestor-tabela:not(.equipe-tabela) thead th { background-color: var(--yellow-50, #fffbeb); }
+body.gestor .admin-table-scroll .gestor-tabela thead th { position: sticky; top: 0; }
+
+/* Alturas por tabela */
+body.gestor .admin-table-scroll[data-scroll="equipe-lista"] { --scroll-max: 195px; }
+body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] { --scroll-max: 240px; }
+body.gestor .admin-table-scroll[data-scroll="auditoria"] { --scroll-max: 240px; }
+body.gestor .admin-table-scroll[data-scroll="painel"] { --scroll-max: 240px; }
+body.gestor .admin-table-scroll[data-scroll="modal-acoes"] { --scroll-max: min(360px, 55vh); }
+body.gestor .admin-table-scroll[data-scroll="orcamentos"],
+body.gestor .admin-table-scroll[data-scroll="trafego"] {
+  --scroll-max: min(420px, calc(100dvh - 12.25rem));
+}
+/* Resumo: colunas nowrap, a tabela cresce na horizontal e o wrapper rola */
+body.gestor .admin-table-scroll[data-scroll="equipe-resumo"] > table { width: max-content; }
+
+/* Abas com vários blocos empilhados: a própria aba rola quando o conteúdo passa da tela */
+body.gestor .gestor-pagina.equipe,
+body.gestor .gestor-pagina.trafego {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.75rem;
+}
+body.gestor .gestor-pagina.equipe > .equipe-bloco { flex: none; }

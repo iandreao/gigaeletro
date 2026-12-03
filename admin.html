@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css?v=120">
-  <link rel="stylesheet" href="css/admin.css?v=74">
+  <link rel="stylesheet" href="css/admin.css?v=75">
 </head>
 <body class="gestor">
   <div class="gestor-topo">
@@ -113,7 +113,7 @@
     <div class="wrap gestor-pagina" data-visao="orcamentos">
       <p class="gestor-busca-aviso" data-gestor-busca-aviso hidden></p>
       <p class="gestor-vazio" data-gestor-vazio hidden>Nenhum orçamento encontrado.</p>
-      <div class="gestor-tabela-box">
+      <div class="gestor-tabela-box admin-table-scroll" data-scroll="orcamentos">
         <table class="gestor-tabela">
           <thead>
             <tr>
@@ -179,7 +179,7 @@
         <button class="btn btn-amarelo btn-processar-estoque" type="button" data-processar disabled>Processar e Atualizar Tabela no Site</button>
         <div id="relatorio-auditoria-manual" class="auditoria-batimento" data-auditoria hidden>
           <h3>Relatório de Auditoria Comparativa</h3>
-          <div class="auditoria-tabela-wrap">
+          <div class="auditoria-tabela-wrap admin-table-scroll" data-scroll="auditoria">
             <table class="auditoria-tabela">
               <thead>
                 <tr>
@@ -277,7 +277,7 @@
       <p class="trafego-divisao" data-trafego-divisao hidden></p>
       <p class="gestor-busca-aviso" data-trafego-aviso hidden></p>
       <p class="gestor-vazio" data-trafego-vazio hidden>Nenhum contato sem orçamento no período para este filtro.</p>
-      <div class="gestor-tabela-box" data-trafego aria-busy="true">
+      <div class="gestor-tabela-box admin-table-scroll" data-scroll="trafego" data-trafego aria-busy="true">
         <table class="gestor-tabela trafego-tabela">
           <thead>
             <tr>
@@ -312,7 +312,7 @@
             </div>
           </form>
           <p class="gestor-busca-aviso" data-equipe-cadastro-aviso hidden></p>
-          <div class="equipe-lista-box">
+          <div class="equipe-lista-box admin-table-scroll" data-scroll="equipe-lista">
             <table class="gestor-tabela equipe-tabela equipe-lista-tabela">
               <thead>
                 <tr>
@@ -337,7 +337,7 @@
           <button type="button" class="equipe-periodo-limpar" data-equipe-limpar-periodo hidden>Limpar Período</button>
         </div>
         <p class="equipe-periodo-feedback" data-equipe-periodo-feedback hidden aria-live="polite"></p>
-        <div class="gestor-tabela-box equipe-resumo-box">
+        <div class="gestor-tabela-box equipe-resumo-box admin-table-scroll" data-scroll="equipe-resumo">
           <table class="gestor-tabela equipe-tabela equipe-resumo-tabela">
             <thead>
               <tr>
@@ -423,6 +423,6 @@
   </div>
   <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="js/pedido-pdf.js?v=28"></script>
-  <script src="js/admin.js?v=97"></script>
+  <script src="js/admin.js?v=98"></script>
 </body>
 </html>
