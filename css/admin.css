@@ -770,10 +770,10 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   font: inherit;
   font-weight: 700;
 }
-.gestor-pagina.equipe { padding-top: 0.15rem; }
+.gestor-pagina.equipe { padding-top: 0; }
 .equipe-bloco {
-  margin: 0 0 1.1rem;
-  padding: 0.85rem 0.9rem 0.95rem;
+  margin: 0 0 0.35rem;
+  padding: 0.5rem 0.9rem 0.55rem;
   border: 1px solid var(--gray-200, #e2e8f0);
   border-radius: 0.75rem;
   background: #fafbfa;
@@ -783,7 +783,7 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.3rem;
 }
 .equipe-periodo-btn {
   margin: 0;
@@ -900,9 +900,11 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   border-color: #991b1b;
 }
 .equipe-bloco h2 {
-  margin: 0 0 0.65rem;
+  max-width: none;
+  margin: 0 0 0.35rem;
   font-size: 0.95rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 .equipe-cadastro-grupo {
   display: inline-flex;
@@ -916,7 +918,7 @@ body.gestor .admin-page[data-visao="estoque"] .admin-body {
   align-items: center;
   gap: 8px;
   flex-wrap: nowrap;
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.3rem;
   width: fit-content;
   max-width: 100%;
 }
@@ -1322,16 +1324,16 @@ body.gestor .gestor-detalhe-corpo {
 /* Status do Site (Modo Manutenção) — exclusivo para sessão Master */
 .manut-barra-wrap[hidden] { display: none !important; }
 .manut-barra-wrap {
-  margin-top: 0.35rem;
-  margin-bottom: 0.45rem;
+  margin-top: 0.2rem;
+  margin-bottom: 0.25rem;
 }
 .manut-barra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem 1rem;
-  padding: 0.55rem 0.85rem;
+  gap: 0.4rem 1rem;
+  padding: 0.3rem 0.85rem;
   border-radius: 0.65rem;
   border: 1px solid #bbf7d0;
   background: #f0fdf4;
@@ -1508,15 +1510,15 @@ body.gestor .gestor-pagina.dash {
   overflow: visible;
 }
 body.gestor .gestor-pagina.equipe > .equipe-bloco { flex: none; }
-body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.5rem; }
+body.gestor .gestor-pagina.equipe > .equipe-bloco { margin-bottom: 0.3rem; }
+body.gestor main.section { padding-bottom: 0.1rem; }
 body.gestor .dash-serie { height: clamp(96px, 18dvh, 170px); }
 
 /* ==========================================================================
-   Acessos Equipe: dois boxes com altura FIXA e rolagem vertical interna
-   - Altura fixa: incluir o 5º funcionário não desloca o card "Resumo de Engajamento".
-   - Sem scrollbar-width/scrollbar-color: no Chrome/Edge eles anulariam o ::-webkit-scrollbar.
-   - Pais (.gestor-pagina.equipe, .equipe-bloco, .equipe-cadastro-grupo): sem overflow/height
-     travados; .equipe-bloco é flex:none e .gestor-pagina já tem min-height:0.
+   Acessos Equipe: dois boxes independentes, altura fixa = cabeçalho + 5 linhas
+   - Até 5 registros: sem barra vertical. A partir do 6º: barra aparece, sem deslocar o card.
+   - Linhas/cabeçalho com 30px: 30 (thead) + 5 x 30 = 180px + bordas = cabe nos 184px.
+   - Sem scrollbar-width/scrollbar-color (anulariam o ::-webkit-scrollbar no Chrome/Edge).
    ========================================================================== */
 body.gestor .scroll-equipe-lista,
 .scroll-equipe-lista {
@@ -1524,9 +1526,10 @@ body.gestor .scroll-equipe-lista,
   box-sizing: border-box;
   width: 340px;
   max-width: 100%;
-  height: 145px;
-  max-height: 145px;
-  overflow-y: scroll !important;
+  height: 184px !important;
+  min-height: 184px !important;
+  max-height: 184px !important;
+  overflow-y: auto !important;
   overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1538,9 +1541,10 @@ body.gestor .scroll-engajamento-lista,
   display: block;
   box-sizing: border-box;
   width: 100%;
-  height: 175px;
-  max-height: 175px;
-  overflow-y: scroll !important;
+  height: 184px !important;
+  min-height: 184px !important;
+  max-height: 184px !important;
+  overflow-y: auto !important;
   overflow-x: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1553,12 +1557,22 @@ body.gestor .scroll-engajamento-lista table {
   border-collapse: collapse;
 }
 body.gestor .scroll-equipe-lista table { width: 100%; }
+body.gestor .scroll-equipe-lista th,
+body.gestor .scroll-equipe-lista td,
+body.gestor .scroll-engajamento-lista th,
+body.gestor .scroll-engajamento-lista td {
+  box-sizing: border-box;
+  height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  vertical-align: middle;
+}
 body.gestor .scroll-equipe-lista thead th,
 body.gestor .scroll-engajamento-lista thead th {
   position: sticky;
   top: 0;
   z-index: 10;
-  background-color: #ffffff;
+  background: #fff;
 }
 .scroll-equipe-lista::-webkit-scrollbar,
 .scroll-engajamento-lista::-webkit-scrollbar {
@@ -1571,6 +1585,6 @@ body.gestor .scroll-engajamento-lista thead th {
 }
 .scroll-equipe-lista::-webkit-scrollbar-thumb,
 .scroll-engajamento-lista::-webkit-scrollbar-thumb {
-  background: #94a3b8;
+  background: #64748b;
   border-radius: 4px;
 }
