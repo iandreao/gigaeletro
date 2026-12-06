@@ -1111,6 +1111,8 @@ address { margin-top: 1rem; font-style: normal; color: var(--muted); }
     margin-top: 0;
   }
   body.home .hero-acao .btn { margin-top: 8px; }
+  /* Margens que antes estavam inline no botão (mantidas no desktop; o mobile usa 8px 0). */
+  body.home .hero-acao #btnVerCatalogo { margin-top: 12px !important; margin-bottom: 0 !important; }
   body.home .site-footer {
     display: block;
     flex: none;
@@ -2515,12 +2517,28 @@ body.gestor .admin-page {
     flex: none;
     width: calc(100% - 40px);
     max-width: 416px;
-    margin: 0 auto 10px;
+    margin: 12px auto 10px;
     padding: 8px 12px;
   }
   body.home .hero-chamada {
     font-size: clamp(0.95rem, 4.2vw, 1.15rem);
     white-space: nowrap;
+  }
+  /* Ver Catálogo de Produtos: respiro vertical enxuto (8px) acima e abaixo. */
+  body.home .hero-acao [data-abrir-catalogo] {
+    margin: 8px 0 !important;
+  }
+}
+/* "Itens do Orçamento" vazio mais baixo (145px -> 100px) para os botões de envio caberem na primeira tela. */
+@media (max-width: 768px) {
+  body.home .quote-side > ul.cart-list {
+    height: 100px !important;
+    max-height: 100px !important;
+  }
+  body.home .quote-side > .empty:not([hidden]) {
+    height: 100px !important;
+    min-height: 100px !important;
+    max-height: 100px !important;
   }
 }
 @media (max-width: 339px) {

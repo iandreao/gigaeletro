@@ -1024,6 +1024,11 @@ body.home:has([data-catalogo-modal]:not([hidden]):not([data-arrastado])) #btnVer
 }
 
 @media (max-width: 980px) {
+  /* Com boas-vindas ou voz abertas as abas do formulário ficam invisíveis; sem ocupar espaço, o card sobe até a placa. */
+  body.home:has(> .gv-backdrop) .cliente-tabs,
+  body.home:has(> .gv-recorder-container:not([hidden])) .cliente-tabs {
+    display: none;
+  }
   /* A lista do catálogo deixa de ficar presa em 3 itens e ocupa o vão do quadro. */
   body.home .catalogo-modal .catalog-list {
     height: auto !important;
