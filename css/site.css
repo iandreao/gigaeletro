@@ -1580,6 +1580,14 @@ body.home .quote-side {
   }
   body.home .quote-side .drawer-head { border-top-right-radius: 1rem; }
 }
+/* Três colunas: o quadro termina 16px mais alto (a lista vazia perde 16px) e o rodapé com Total/Enviar sobe junto. */
+@media (min-width: 1280px) {
+  body.home .quote-side {
+    height: auto;
+    align-self: stretch;
+    margin-bottom: 16px;
+  }
+}
 @media (max-width: 980px) {
   body.home .quote-side {
     grid-column: 1;
