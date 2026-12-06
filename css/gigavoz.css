@@ -1184,6 +1184,20 @@ body.home .catalogo-modal .catalogo-sem-resultado {
   }
 }
 
+/*
+ * Desktop largo (três colunas): "Itens do Orçamento" ganha +50px de largura (30px da coluna + 20px
+ * do recuo direito, que passa a ser igual ao esquerdo). O ganho sai só da foto da loja: o centro
+ * mantém a largura anterior, ou seja 3/7 do que era (span + 30px - 18px) = (100% + 12px) * 3 / 7.
+ */
+@media (min-width: 1280px) {
+  body.home .hero-grid {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) calc(max(calc(12.5% + 223px), calc(69.375% - 492.05px)) + 30px);
+  }
+  body.home .hero-foto { flex: 1 1 0; }
+  body.home .hero-centro { flex: 0 0 calc((100% + 12px) * 3 / 7); }
+  body.home .quote-side { margin-right: 0; }
+}
+
 /* Formulário do cliente mais leve: fonte menor, peso médio e campos mais finos. */
 body.home .cliente-form input:not([type="radio"]) {
   padding: 5px 10px;
