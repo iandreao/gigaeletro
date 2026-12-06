@@ -1085,9 +1085,11 @@ address { margin-top: 1rem; font-style: normal; color: var(--muted); }
     container-type: normal;
     width: fit-content;
     max-width: 90%;
-    margin: 28px auto 12px;
+    margin: 28px auto 8px;
     padding: 8px 28px;
   }
+  /* Card central ~14px mais perto da placa: o topo da placa (margin-top 28px) não muda. */
+  body.home .cliente-tabs { margin-bottom: 0.3rem; }
   body.home .hero-chamada { font-size: clamp(0.9rem, 1.2vw, 1rem); }
   body.home .hero-acao {
     display: flex;
@@ -1098,7 +1100,7 @@ address { margin-top: 1rem; font-style: normal; color: var(--muted); }
     height: auto;
     min-height: 0;
     margin-top: 0;
-    padding-top: 4px;
+    padding-top: 0;
   }
   body.home .hero-acao > div {
     display: flex;
