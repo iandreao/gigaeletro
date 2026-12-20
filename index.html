@@ -3,6 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <script>
+    (function () {
+      try {
+        if (!/Instagram/i.test(navigator.userAgent || "")) return;
+        if (window.matchMedia && window.matchMedia("(min-width: 981px)").matches) return;
+        var raiz = document.documentElement;
+        raiz.classList.add("webview-instagram");
+        function compensarFonteInstagram() {
+          if (window.matchMedia && window.matchMedia("(min-width: 981px)").matches) {
+            raiz.classList.remove("webview-instagram");
+            raiz.style.removeProperty("font-size");
+            raiz.style.removeProperty("--ig-font-scale");
+            return;
+          }
+          var px = parseFloat(window.getComputedStyle(raiz).fontSize);
+          if (!(px > 16)) {
+            raiz.style.removeProperty("--ig-font-scale");
+            return;
+          }
+          var escala = 16 / px;
+          raiz.style.setProperty("--ig-font-scale", String(escala));
+          raiz.style.fontSize = "16px";
+        }
+        compensarFonteInstagram();
+        document.addEventListener("DOMContentLoaded", compensarFonteInstagram);
+        window.addEventListener("load", compensarFonteInstagram);
+        window.addEventListener("pageshow", compensarFonteInstagram);
+      } catch (e) {}
+    })();
+  </script>
   <title>GigaEletro | Orçamento Online</title>
   <script>
     (function () {
@@ -112,8 +142,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/site.css?v=143">
-  <link rel="stylesheet" href="css/gigavoz.css?v=1.0.100">
+  <link rel="stylesheet" href="css/site.css?v=144">
+  <link rel="stylesheet" href="css/gigavoz.css?v=1.0.101">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",

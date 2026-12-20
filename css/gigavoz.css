@@ -1,4 +1,14 @@
 /* gv-geometria-1.0.24: escolha e microfone cobrem o formulário, largura máxima 416px. */
+html,
+body {
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html.webview-instagram {
+  font-size: calc(16px * var(--ig-font-scale, 1));
+}
+
 .gv-backdrop {
   position: fixed;
   inset: 0;
@@ -1024,6 +1034,16 @@ body.home:has([data-catalogo-modal]:not([hidden]):not([data-arrastado])) #btnVer
 }
 
 @media (max-width: 980px) {
+  html,
+  body,
+  .gv-welcome-modal,
+  .gv-recorder-container,
+  .gv-welcome-modal :is(h1, h2, h3, p, span, a, button, label),
+  .gv-recorder-container :is(h1, h2, h3, p, span, a, button, label) {
+    -webkit-text-size-adjust: 100%;
+    -moz-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   /* Com boas-vindas ou voz abertas as abas do formulário ficam invisíveis; sem ocupar espaço, o card sobe até a placa. */
   body.home:has(> .gv-backdrop) .cliente-tabs,
   body.home:has(> .gv-recorder-container:not([hidden])) .cliente-tabs {
@@ -1044,6 +1064,8 @@ body.home:has([data-catalogo-modal]:not([hidden]):not([data-arrastado])) #btnVer
     overscroll-behavior: none;
     touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
+    -moz-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body.home {
