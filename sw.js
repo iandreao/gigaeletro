@@ -1,11 +1,11 @@
 /* Service Worker GigaEletro — Network-First para navegação (respeita 503 Manutenção) e SWR para assets. */
-var CACHE_ESTATICO = "gigaeletro-static-v2026-12-03-24";
+var CACHE_ESTATICO = "gigaeletro-static-v2026-12-03-25";
 var PRECACHE = [
   "/manifest.json",
   "/assets/logo-gigaeletro.jpg?v=3",
   "/assets/loja-gigaeletro.jpg",
-  "/css/site.css?v=146",
-  "/css/gigavoz.css?v=1.0.103"
+  "/css/site.css?v=147",
+  "/css/gigavoz.css?v=1.0.104"
 ];
 
 self.addEventListener("install", function (evento) {

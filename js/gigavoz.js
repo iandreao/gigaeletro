@@ -565,11 +565,19 @@
     var tipoRect = tipo ? tipo.getBoundingClientRect() : null;
     var catRect = catalogo ? catalogo.getBoundingClientRect() : null;
     /* Escolha e voz cobrem Tipo de Pessoa e param perto de Ver Catálogo (folga menor no mobile). */
-    var folgaCatalogo = window.matchMedia("(max-width: 980px)").matches ? 10 : 20;
+    var movel = window.matchMedia("(max-width: 980px)").matches;
+    var folgaCatalogo = movel ? 10 : 20;
     var topo = tipoRect ? tipoRect.top : formRect.top;
-    var base = catRect && catRect.top > topo + 120 ? catRect.top - folgaCatalogo : formRect.bottom;
+    var catalogoVisivel = !!(catalogo && catRect && catRect.height > 1 && window.getComputedStyle(catalogo).display !== "none");
+    var base = catalogoVisivel && catRect.top > topo + 120 ? catRect.top - folgaCatalogo : formRect.bottom;
     var topoVoz = topo;
     var baseVoz = base;
+    /* No mobile o catálogo some durante a voz: o painel desce até o quadro Itens do Orçamento. */
+    if (movel && !catalogoVisivel && gravador && !gravador.hidden) {
+      var quadro = document.querySelector(".quote-side");
+      var quadroRect = quadro ? quadro.getBoundingClientRect() : null;
+      if (quadroRect && quadroRect.top > topo + 120) baseVoz = quadroRect.top - 8;
+    }
     return {
       left: formRect.left,
       width: larguraColuna(formRect),

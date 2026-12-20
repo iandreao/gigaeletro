@@ -3004,7 +3004,7 @@
     var cfg = opcoes || {};
     var porVoz = cfg.voz != null ? !!cfg.voz : orcamentoPorVoz(cfg.itens);
     if (porVoz) {
-      return "Nota: Este orçamento foi gerado por comando de voz. Os preços dos itens listados, o estoque e o frete serão informados por WhatsApp ou e-mail.";
+      return "Nota: Orçamento gerado por comando de voz. Preço dos itens, estoque e frete serão informados pelo WhatsApp ou e-mail.";
     }
     return "Nota: Os preços dos itens listados valem até " + dataValidade(cfg.base) + ". O estoque e o frete serão informados por WhatsApp ou e-mail.";
   }
