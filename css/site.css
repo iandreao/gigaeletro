@@ -50,9 +50,10 @@ body {
   text-size-adjust: 100%;
 }
 
-/* Instagram WebView: só entra se o JS medir font-size do html acima de 16px. */
+/* Instagram WebView: a classe só entra no mobile, pelo script do head. */
 html.webview-instagram {
-  font-size: calc(16px * var(--ig-font-scale, 1));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body.drawer-open { overflow: hidden; }
@@ -2585,5 +2586,53 @@ body.gestor .admin-page {
     letter-spacing: 0.02em;
     white-space: normal;
     line-height: 1.15;
+  }
+}
+
+/* Instagram WebView no mobile. Android usa zoom; iOS ajusta px/rem porque o WKWebView ignora zoom. */
+@media (max-width: 980px) {
+  html.webview-instagram-android body {
+    zoom: 0.84;
+  }
+  html.webview-instagram body.home .hero-copy,
+  html.webview-instagram body.home .hero-copy h1 {
+    overflow: visible;
+    padding-inline: 8px;
+  }
+  html.webview-instagram body.home .hero-copy h1,
+  html.webview-instagram body.home .hero-chamada {
+    font-size: clamp(0.82rem, 3.6vw, 1.02rem);
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  html.webview-instagram body.home .cliente-tabs {
+    gap: 0.22rem;
+  }
+  html.webview-instagram body.home .cliente-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 0.18rem;
+    padding-inline: 0.32rem;
+    font-size: clamp(0.6rem, 2.6vw, 0.72rem);
+  }
+  html.webview-instagram body.home .cliente-tab-badge {
+    font-size: 0.52rem;
+    padding: 0.06rem 0.26rem;
+  }
+  html.webview-instagram-ios body.home .hero-copy h1,
+  html.webview-instagram-ios body.home .hero-chamada {
+    font-size: clamp(0.78rem, 3.4vw, 0.96rem);
+  }
+  html.webview-instagram body.home .cliente-form .form-contato > label > .campo-rotulo,
+  html.webview-instagram body.home .cliente-form .form-contato .campo-dica {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    font-size: 0.58rem;
+    line-height: 1.15;
+  }
+  html.webview-instagram body.home .cliente-form input:not([type="radio"]),
+  html.webview-instagram body.home .cliente-form input::placeholder {
+    font-size: 12px;
   }
 }
