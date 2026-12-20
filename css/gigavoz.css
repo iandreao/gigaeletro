@@ -1253,13 +1253,28 @@ body.home .cliente-form input::placeholder {
 }
 
 @media (max-width: 980px) {
-  html.webview-instagram .quote-side .envio-botoes .btn {
-    padding-inline: 6px;
-    font-size: clamp(0.62rem, calc(4.2cqi - 1.2px), 0.9rem);
-    overflow: visible;
+  html.webview-instagram .gv-welcome-modal {
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
   }
-  html.webview-instagram-ios .quote-side .envio-botoes .btn {
-    font-size: clamp(0.58rem, calc(3.9cqi - 1.2px), 0.82rem);
+  html.webview-instagram-android .gv-welcome-modal .gv-titulo,
+  html.webview-instagram-android .gv-titulo {
+    font-size: 13px;
+  }
+  html.webview-instagram-android .gv-card-btn {
+    font-size: 0.72rem;
+  }
+  html.webview-instagram-android .gv-card-texto {
+    font-size: 0.62rem;
+  }
+}
+
+@media (max-width: 420px) {
+  html.webview-instagram .quote-side .envio-botoes .btn {
+    padding-inline: 4px;
+    font-size: clamp(0.74rem, 3.2vw, 0.85rem);
+    letter-spacing: -0.01em;
+    overflow: visible;
   }
 }
 

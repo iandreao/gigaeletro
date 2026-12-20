@@ -2589,10 +2589,19 @@ body.gestor .admin-page {
   }
 }
 
-/* Instagram WebView no mobile. Android usa zoom; iOS ajusta px/rem porque o WKWebView ignora zoom. */
+/* Instagram WebView no mobile: sem zoom no body, para o fundo ocupar a viewport inteira. */
 @media (max-width: 980px) {
-  html.webview-instagram-android body {
-    zoom: 0.84;
+  html.webview-instagram,
+  html.webview-instagram body,
+  html.webview-instagram body.home {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    background-color: var(--yellow-50);
+  }
+  html.webview-instagram-android {
+    font-size: 13.44px;
   }
   html.webview-instagram body.home .hero-copy,
   html.webview-instagram body.home .hero-copy h1 {
@@ -2634,5 +2643,12 @@ body.gestor .admin-page {
   html.webview-instagram body.home .cliente-form input:not([type="radio"]),
   html.webview-instagram body.home .cliente-form input::placeholder {
     font-size: 12px;
+  }
+  html.webview-instagram body.home .hero-acao [data-abrir-catalogo] {
+    margin-top: 14px !important;
+    margin-bottom: 8px !important;
+  }
+  html.webview-instagram body.home .quote-side {
+    margin-top: 8px;
   }
 }
