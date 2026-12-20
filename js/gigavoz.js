@@ -144,6 +144,7 @@
     var marcaModalidade = voz ? "voz" : ativa;
     if (marcaModalidade) document.body.dataset.gvModalidadeAtiva = marcaModalidade;
     else delete document.body.dataset.gvModalidadeAtiva;
+    document.body.classList.toggle("gv-modo-voz-ativo", !!voz);
     /* Trava dura do catálogo só no Comando de Voz (bloqueia setCatalogo). */
     if (voz) {
       catalogoTravado = true;
@@ -541,6 +542,7 @@
     modoIntencoes = true;
     travarCatalogo();
     refletirTipoOrcamento({ exibir: true });
+    alinharComEnvio();
     botaoMic.focus();
   }
 
@@ -800,6 +802,7 @@
     var titulo = gravador && gravador.querySelector(".gv-recorder-titulo");
     if (titulo) titulo.hidden = true;
     desenharLista();
+    aplicarRestricaoModalidadeUI();
     alinharComEnvio();
     if (listaEl && listaEl.firstElementChild) {
       var editar = listaEl.querySelector(".gv-intencao-editar");
